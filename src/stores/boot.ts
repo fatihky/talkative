@@ -24,7 +24,7 @@
  *   viewport is ≥1100px and there's no deep-link hash. tools, folders,
  *   notes and provider health load in parallel without gating, and a
  *   failure only downgrades its own store if it has no cache to show.
- * - that model step only runs on a new-chat context: reloading on a chat
+ * - that model step only runs on a new-chat or private context: reloading on a chat
  *   page lets the thread reopen with the chat's own model, so the
  *   new-chat default can neither replace what the chat shows nor slip
  *   into the next chat through the persisted home.draft.
@@ -301,8 +301,11 @@ export const bootActions = {
          On a chat page the thread reopens with the chat's own model
          (ThreadScreen → loadThread), so seeding the composer here would only
          clobber it — and the persisted draft it mirrors — with the new-chat
-         default. Home and every other screen are context 'new'. */
-      if (useUIStore.getState().context === 'new')
+         default. Home and every other screen are context 'new'; the private
+         chat (/p) has no model of its own either, so it takes the default too
+         — skipping it left a cold load on /p with no model and a hidden picker. */
+      const bootCtx = useUIStore.getState().context;
+      if (bootCtx === 'new' || bootCtx === 'private')
         draftActions.setModel(resolveModelId(), true);
       if (!useUIStore.getState().stageVisible && !cached)
         useUIStore.setState({ stageVisible: true });
