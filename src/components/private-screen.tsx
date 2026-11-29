@@ -11,7 +11,8 @@
  * - a "private" badge in the header marks the chat as unsaved; the theme
  *   switch to the private accent is handled by the shell via data-private.
  * - each bubble gets the thread's hover action row: copy, a usage tooltip on
- *   done replies, and delete (blocked while a reply streams).
+ *   done replies, regenerate on the newest reply, and delete (blocked while
+ *   a reply streams).
  */
 'use client';
 
@@ -80,8 +81,18 @@ export function PrivateScreen() {
           </div>
         )}
 
-        {messages.map((m) => (
-          <PrivateBubble key={m.id} m={m} busy={streaming} />
+        {messages.map((m, i) => (
+          <PrivateBubble
+            key={m.id}
+            m={m}
+            busy={streaming}
+            canRegen={
+              i === messages.length - 1 &&
+              m.role === 'assistant' &&
+              m.status !== 'streaming' &&
+              messages[i - 1]?.role === 'user'
+            }
+          />
         ))}
 
         {streaming && (
@@ -112,7 +123,15 @@ export function PrivateScreen() {
   );
 }
 
-function PrivateBubble({ m, busy }: { m: PrivateMsg; busy: boolean }) {
+function PrivateBubble({
+  m,
+  busy,
+  canRegen,
+}: {
+  m: PrivateMsg;
+  busy: boolean;
+  canRegen: boolean;
+}) {
   const isUser = m.role === 'user';
   const canDelete = m.status !== 'streaming' && m.status !== 'sending';
   const remove = () => {
@@ -166,6 +185,19 @@ function PrivateBubble({ m, busy }: { m: PrivateMsg; busy: boolean }) {
               aria-label="Provider stats"
             >
               <I n="info" s={12} />
+            </button>
+          </Tip>
+        )}
+        {canRegen && (
+          <Tip label="Regenerate with the selected model" side="top">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => actions.privateRegenerate(m.id)}
+              aria-label="Regenerate reply"
+              className="icon-only"
+            >
+              <I n="retry" s={12} />
             </button>
           </Tip>
         )}

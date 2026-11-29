@@ -11,6 +11,8 @@
  *   stored row; the assistant reply streams back through readTransientStream.
  * - tools are off for private chats: the send carries no grants and the
  *   composer hides the tool bar when the private chat is open.
+ * - regenerate drops the newest reply and resends the history up to its user
+ *   turn with the selected model; the old answer is not kept (no branches).
  * - a failed send keeps the turn and raises `error` for retry; the draft is
  *   never cleared on failure.
  */
@@ -143,7 +145,6 @@ export const privateActions = {
     const { draft, streaming, messages } = get();
     const text = draft.trim();
     if (text === '' || streaming) return;
-    const d = useDraftStore.getState();
 
     const userMsg: PrivateMsg = {
       id: uid(),
@@ -154,53 +155,29 @@ export const privateActions = {
     };
     const nextMessages = [...messages, userMsg];
     set({ messages: nextMessages, draft: '', error: undefined });
+    requestReply(nextMessages, userMsg);
+  },
 
-    if (isOffline()) {
-      set({ error: { text: 'Offline — message not sent' } });
-      patchMsg(userMsg.id, { status: 'failed' });
-      return;
-    }
-
-    const history = [
-      ...nextMessages
-        .filter((m) => m.role === 'user' || m.status === 'done')
-        .map((m) => ({ role: m.role, content: m.content }) as TransientTurn),
-    ];
-
-    sendTransientMessage(
-      {
-        modelId: d.modelId,
-        thinkingLevel: d.thinkingLevel,
-        history,
-      },
-      useNetworkStore.getState().dev,
+  /**
+   * answers the last reply's user turn again: the reply is dropped and the
+   * history up to its user turn is resent with the selected model. only the
+   * newest reply can be regenerated — the chat is flat, so there are no
+   * sibling branches to keep the old answer or any later turns in.
+   */
+  privateRegenerate(id: string) {
+    const { messages, streaming } = get();
+    if (streaming) return;
+    const idx = messages.findIndex((m) => m.id === id);
+    const userMsg = messages[idx - 1];
+    if (
+      idx !== messages.length - 1 ||
+      messages[idx]?.role !== 'assistant' ||
+      userMsg?.role !== 'user'
     )
-      .then((res) => {
-        const assistant = res.assistant;
-        const assistantMsg: PrivateMsg = {
-          id: assistant.id,
-          role: 'assistant',
-          content: assistant.content,
-          status: 'streaming',
-          createdAt: Date.now(),
-        };
-        set({
-          messages: [
-            ...nextMessages.map((m) =>
-              m.id === userMsg.id
-                ? ({ ...m, status: 'done' } as PrivateMsg)
-                : m,
-            ),
-            assistantMsg,
-          ],
-        });
-        void followStream(assistant.id);
-      })
-      .catch((e: unknown) => {
-        patchMsg(userMsg.id, { status: 'failed' });
-        set({ error: { text: errorText(e) } });
-        uiActions.toast(`Send failed — ${errorText(e)}`, 'error');
-      });
+      return;
+    const nextMessages = messages.slice(0, idx);
+    set({ messages: nextMessages, error: undefined });
+    requestReply(nextMessages, userMsg);
   },
 
   /** retries the last failed user turn */
@@ -239,3 +216,54 @@ export const privateActions = {
     set({ messages: get().messages.filter((m) => m.id !== id) });
   },
 };
+
+/**
+ * posts `nextMessages` (ending in `userMsg`) as the history and appends the
+ * streamed reply; a failure marks `userMsg` failed so `retry` can resend it.
+ */
+function requestReply(nextMessages: PrivateMsg[], userMsg: PrivateMsg) {
+  const d = useDraftStore.getState();
+
+  if (isOffline()) {
+    set({ error: { text: 'Offline — message not sent' } });
+    patchMsg(userMsg.id, { status: 'failed' });
+    return;
+  }
+
+  const history = nextMessages
+    .filter((m) => m.role === 'user' || m.status === 'done')
+    .map((m) => ({ role: m.role, content: m.content }) as TransientTurn);
+
+  sendTransientMessage(
+    {
+      modelId: d.modelId,
+      thinkingLevel: d.thinkingLevel,
+      history,
+    },
+    useNetworkStore.getState().dev,
+  )
+    .then((res) => {
+      const assistant = res.assistant;
+      const assistantMsg: PrivateMsg = {
+        id: assistant.id,
+        role: 'assistant',
+        content: assistant.content,
+        status: 'streaming',
+        createdAt: Date.now(),
+      };
+      set({
+        messages: [
+          ...nextMessages.map((m) =>
+            m.id === userMsg.id ? ({ ...m, status: 'done' } as PrivateMsg) : m,
+          ),
+          assistantMsg,
+        ],
+      });
+      void followStream(assistant.id);
+    })
+    .catch((e: unknown) => {
+      patchMsg(userMsg.id, { status: 'failed' });
+      set({ error: { text: errorText(e) } });
+      uiActions.toast(`Send failed — ${errorText(e)}`, 'error');
+    });
+}
