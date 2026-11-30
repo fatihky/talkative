@@ -1291,6 +1291,13 @@ async function* chatCompletions(
             provider?: string;
             model_requested?: string;
             model_deployment?: string;
+            /* current shape; provider/model_requested/model_deployment are its
+               deprecated (or removed) predecessors */
+            routing_info?: {
+              provider?: string;
+              model?: string;
+              requested_model?: string;
+            };
             latency?: number;
           };
           /* openrouter: routing metadata when opt-in header is set */
@@ -1431,11 +1438,13 @@ async function* chatCompletions(
         if (json.extra_fields) {
           const ef = json.extra_fields;
           const next: MessageRouting = {};
-          if (typeof ef.provider === 'string') next.provider = ef.provider;
-          if (typeof ef.model_requested === 'string')
-            next.modelRequested = ef.model_requested;
-          if (typeof ef.model_deployment === 'string')
-            next.modelDeployment = ef.model_deployment;
+          const ri = ef.routing_info;
+          const provider = ri?.provider ?? ef.provider;
+          const requested = ri?.requested_model ?? ef.model_requested;
+          const deployment = ri?.model ?? ef.model_deployment;
+          if (typeof provider === 'string') next.provider = provider;
+          if (typeof requested === 'string') next.modelRequested = requested;
+          if (typeof deployment === 'string') next.modelDeployment = deployment;
           if (typeof ef.latency === 'number') next.latencyMs = ef.latency;
           if (Object.keys(next).length > 0) routing = { ...routing, ...next };
         }

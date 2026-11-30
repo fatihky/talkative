@@ -18,6 +18,7 @@ The log starts on 2026-10-14; changes made before that are not backfilled.
 
 ### Fixed
 
+- Fix bifrost routing details (provider, requested and deployed model) going missing now that upstream reports them under `extra_fields.routing_info`.
 - Fix find-in-chat not highlighting its matches: every match of the needle is lit again with the focused one in the stronger colour, a search result's words stay lit alongside them, and stand-ins for hits inside closed reasoning/tool cards no longer wipe the visible highlights or pile up in the DOM.
 - Fix the private chat (`/p`) loading without a model when it is the first page opened: boot now picks the new-chat default model there too, so the model picker appears.
 
