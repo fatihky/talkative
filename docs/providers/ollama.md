@@ -11,6 +11,9 @@
   Chat completions `model` field (what a custom model's upstream id is sent as):
     https://docs.ollama.com/api/chat.md
 
+  Per-model capabilities (thinking values etc.; `capabilities` is not in the tags schema):
+    https://docs.ollama.com/api-reference/show-model-details.md
+
   Add more endpoint links here as we document the APIs this provider supports.
 -->
 
@@ -63,7 +66,9 @@ there, while a model whose tags report no `decision` capability stays `llm`.
 ## System One
 
 `POST /v1/systemone` — answers choice, yes/no, and scoring questions with a
-local System One model. Requires Ollama v0.35.0 or later.
+System One model, local or in Ollama's cloud. Requires Ollama v0.35.0 or later
+(v0.35.1 for the image-capable Clef models, v0.40.5 for cloud models).
+Decision models: Nimble, Tev1, Clef, Clef Flash.
 
 ```bash
 curl http://localhost:11434/v1/systemone \
@@ -85,8 +90,17 @@ curl http://localhost:11434/v1/systemone \
   }'
 ```
 
-Request: `model`, `state` (the shared evidence for every question), and
-`questions` keyed by name (≤64) with types `noul`, `choice` and `score`. Returns
+Request: `model` (`clef:cloud` or the `:cloud` suffix routes through a signed-in
+local server; `https://ollama.com/v1/systemone` with a Bearer API key also
+works), `state` (the shared evidence for every question: a non-empty string, or
+an object/array serialized as JSON), optional `images` (base64 PNG/JPEG/WebP
+shared by all questions; vision models such as Clef only; no URLs or data
+URLs), optional `keep_alive`, and `questions` keyed by name (1–64) with types
+`noul`, `choice` (2–26 options per the guide) and `score` (2–10 ordered levels).
+Local text+schema must fit 64 KiB (413 otherwise) and the request 32 MiB; cloud
+requests allow ≤4 images (4 MiB / 16 MP each, 8 MiB total), 13 MiB, and the
+65,536-token context. Errors: 400, 401 (cloud sign-in/key), 402 (plan/credits),
+404 (model not pulled), 413, 500. Returns
 one JSON response; streaming, video, tools and generation controls are not
 supported. A `noul` answer carries its `noul` probability; `choice` and `score`
 answers carry `probabilities` and `confidence` (`score` also a `legend` and

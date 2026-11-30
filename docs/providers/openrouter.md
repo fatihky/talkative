@@ -17,6 +17,9 @@
   Chat completions `model` field (what a custom model's upstream id is sent as):
     https://openrouter.ai/docs/api/api-reference/chat/send-chat-completion-request.md
 
+  Extractions API (typed-field extraction; `endpoints=/api/alpha/extractions` model filter):
+    https://openrouter.ai/docs/guides/community/extractions.md
+
   Add more endpoint links here as we document the APIs this provider supports.
 -->
 
@@ -31,7 +34,13 @@ Query parameters include `output_modalities`, `supported_parameters`, `sort`,
 `input_modalities`, `context`, `arch`, `model_authors`, `providers`,
 `min_price`/`max_price`, `min_output_price`/`max_output_price`,
 `min_age_days`/`max_age_days`, intelligence/coding/agentic index bounds,
-`distillable`, `zdr`, `region`, and tool-success-rate bounds.
+`distillable`, `zdr`, `region`, `endpoints` (see below), `use_rss_chat_links`,
+and tool-success-rate bounds. Index bounds are `min_`/`max_` pairs for the
+`intelligence`, `coding`, `agentic`, `finance_and_accounting`, `strategy_and_ops`,
+`legal`, `healthcare_and_medical`, `engineering`, `economics`, `cyber`,
+`openness`, `multilingual` and `decision` indexes (the `coding` and `agentic`
+indexes are retired upstream, so their bounds and sorts no longer rank anything).
+`limit` is capped at 1000 (default 500 when paginating).
 
 ### `output_modalities`
 
@@ -64,13 +73,31 @@ curl "https://openrouter.ai/api/v1/models?output_modalities=decisions"
 curl "https://openrouter.ai/api/v1/models?output_modalities=text,decisions"
 ```
 
+### `endpoints`
+
+Filter by the request API paths a model serves, as listed in each model's
+`endpoints` field. Comma-separated; a model must serve every listed path.
+Valid values: `/api/v1/chat/completions`, `/api/v1/completions`,
+`/api/v1/messages`, `/api/v1/responses`, `/api/v1/embeddings`,
+`/api/v1/rerank`, `/api/alpha/decisions`, `/api/alpha/extractions`,
+`/api/v1/videos`, `/api/v1/audio/speech`, `/api/v1/audio/transcriptions`,
+`/api/v1/images`, `/api/v1/batches`. An unknown path returns `400`. When set
+without `output_modalities`, models of every output modality are considered
+(Extractions is served by text and decisions models alike).
+
 ### `sort`
 
 Server-side ordering. Values: `pricing-low-to-high`, `pricing-high-to-low`,
 `context-high-to-low`, `throughput-high-to-low`, `latency-low-to-high`,
 `most-popular` (alias `top-weekly`), `newest`, `intelligence-high-to-low`,
-`coding-high-to-low`, `agentic-high-to-low`, `design-arena-elo-high-to-low`.
-Models without a score for the chosen dimension sort last.
+`design-arena-elo-high-to-low`, and one `<index>-high-to-low` per benchmark
+index (`finance-and-accounting`, `strategy-and-ops`, `legal`,
+`healthcare-and-medical`, `engineering`, `economics`, `cyber`, `openness`,
+`multilingual`, `decision`). `coding-high-to-low` and `agentic-high-to-low` are
+deprecated (the indexes are retired; they order by canonical slug alone). The
+`decision` sort ranks decision models, so pair it with
+`output_modalities=decisions` or `all`. Models without a score for the chosen
+dimension sort last.
 
 ### Response
 
@@ -95,6 +122,12 @@ Pagination is opt-in; `links.next` is a ready-to-use URL, `null` on the last pag
 | `name`                                                     | `string`   | Human-readable display name.                                                                  |
 | `created`                                                  | `number`   | Unix timestamp the model was added.                                                           |
 | `description`                                              | `string`   | Capabilities description.                                                                     |
+| `alias_target`                                             | `object`   | `{ slug, name }` of the concrete model a tilde-latest alias points at; absent otherwise.      |
+| `endpoints`                                                | `string[]` | Request API paths serving this model (e.g. `/api/v1/chat/completions`). Always present.       |
+| `hugging_face_id`                                          | `string`   | Hugging Face identifier; `null` if N/A.                                                       |
+| `knowledge_cutoff`                                         | `string`   | ISO date of training-data cutoff; `null` if unknown.                                          |
+| `links.details`                                            | `string`   | URL of the model's endpoints/details API.                                                     |
+| `supported_voices`                                         | `string[]` | Voice ids for TTS models; `null` otherwise.                                                   |
 | `context_length`                                           | `number`   | Max context window in tokens.                                                                 |
 | `architecture.modality`                                    | `string`   | e.g. `"text->text"`.                                                                          |
 | `architecture.tokenizer`                                   | `string`   | Tokenizer family (e.g. `"GPT"`, `"Claude"`, `"Gemini"`).                                      |
@@ -108,6 +141,10 @@ Pagination is opt-in; `links.next` is a ready-to-use URL, `null` on the last pag
 | `pricing.input_cache_read`                                 | `string`   | Cost per cached input token read.                                                             |
 | `pricing.input_cache_write`                                | `string`   | Cost per cached input token write.                                                            |
 | `pricing.request` / `pricing.image` / `pricing.web_search` | `string`   | Per-request, per-image, and per-web-search costs.                                             |
+| `pricing.audio` / `pricing.audio_output`                   | `string`   | Per audio input / output token.                                                               |
+| `pricing.image_output` / `pricing.image_token`             | `string`   | Per output image / per image token.                                                           |
+| `pricing.input_audio_cache`                                | `string`   | Per cached audio input token.                                                                 |
+| `pricing.discount`                                         | `number`   | Discount applied to the listed prices, when any.                                              |
 | `pricing.overrides`                                        | `array`    | Conditional pricing overrides (long-context, time-of-day windows).                            |
 | `top_provider.is_moderated`                                | `boolean`  | Whether content moderation is applied.                                                        |
 | `top_provider.context_length`                              | `number`   | Provider-specific context limit.                                                              |
@@ -171,7 +208,7 @@ curl https://openrouter.ai/api/v1/chat/completions \
 | `messages`                                      | `array`              | Required. `system`/`developer`/`user`/`assistant`/`tool` roles.                                                                                                                                                             |
 | `models`                                        | `string[]`           | Alternative multi-model routing.                                                                                                                                                                                            |
 | `provider`                                      | `object`             | Provider routing preferences.                                                                                                                                                                                               |
-| `plugins`                                       | `array`              | `router`, `auto-router`, `auto-beta-router`, `pareto-router`, `fusion`, `switchyard-router`, `jev-router`, `moderation`, `web`, `web-fetch`, `file-parser`, `response-healing`, `context-compression`, `alignment` plugins. |
+| `plugins`                                       | `array`              | `router`, `auto-router`, `auto-beta-router`, `pareto-router`, `fusion`, `switchyard-router`, `jev-router`, `moderation`, `web`, `web-fetch`, `file-parser`, `response-healing`, `context-compression`, `alignment`, `armor` plugins. |
 | `stream`                                        | `boolean`            | Default `false`.                                                                                                                                                                                                            |
 | `max_tokens` / `max_completion_tokens`          | `integer`            | `max_tokens` deprecated; some providers enforce a minimum of 16.                                                                                                                                                            |
 | `temperature`                                   | `number`             | 0–2.                                                                                                                                                                                                                        |
@@ -185,7 +222,9 @@ curl https://openrouter.ai/api/v1/chat/completions \
 | `logit_bias` / `logprobs` / `top_logprobs`      | —                    | Token logit adjustments and log-probs.                                                                                                                                                                                      |
 | `tools` / `tool_choice` / `parallel_tool_calls` | —                    | Function calling.                                                                                                                                                                                                           |
 | `response_format`                               | `object`             | `json_object` / `json_schema` / grammar / `python` / `text`.                                                                                                                                                                |
-| `reasoning` / `reasoning_effort`                | —                    | Reasoning-model controls; `reasoning.summary` (`auto`/`concise`/`detailed`) too. A level the upstream rejects is a 400, not a clamp — `none` in particular fails on models that always reason. |
+| `reasoning` / `reasoning_effort`                | —                    | Reasoning-model controls; `reasoning.summary` (`auto`/`concise`/`detailed`), `reasoning.enabled`, `reasoning.exclude`, `reasoning.max_tokens` (token budget; rejected alongside `effort`/`reasoning_effort`), and `reasoning.context` / `reasoning.mode` (`auto`/`all_turns`/`current_turn`, `standard`/`pro`; GPT-5.6+ only) too. Effort values: `max`/`xhigh`/`high`/`medium`/`low`/`minimal`/`none`. A level the upstream rejects is a 400, not a clamp — `none` in particular fails on models that always reason. |
+| `prediction`                                    | `object`             | Predicted output hint (speculative decoding).                                                                                                                                                                               |
+| `route`                                         | `string`             | Deprecated routing selector.                                                                                                                                                                                                |
 | `modalities`                                    | `string[]`           | Output modalities: `text`, `image`, `audio`.                                                                                                                                                                                |
 | `cache_control`                                 | `object`             | Automatic prompt caching (e.g. `{"type": "ephemeral"}`).                                                                                                                                                                    |
 | `deferred_tools`                                | `object`             | Versioned router-level deferred-tool protocol.                                                                                                                                                                              |
@@ -217,7 +256,8 @@ the chunk is wrapped under a `data` key.
 `POST /api/alpha/decisions` — submits a Decisions request to the Decisions
 router. Alpha endpoint, and **map form only**: questions are an object keyed by
 name rather than OpenAI's ordered array, and the evidence field is `state`
-rather than `input`.
+rather than `input`. Superseded by the stable System One route below, which
+also gains `box` questions and `assets`.
 
 ```bash
 curl https://openrouter.ai/api/alpha/decisions \
@@ -323,6 +363,21 @@ names. Failures use OpenRouter's standard `{error: {code, message}}` envelope
 shape as the alpha route above: `state` plus `questions` keyed by name, `noul`/
 `choice`/`score` types, and `answers` keyed by name with `noul`/`choice`/`score`
 results and `input_tokens`/`output_tokens`/`cost` usage.
+
+Additions over the alpha shape:
+
+- Question `type: "box"` — `instructions` only (no `criteria`); finds one target
+  in an image in `state` and answers `{type: "box", box: {top, bottom, left,
+  right}, confidence}` (fractions of the image). Served by TypeSafe Jev
+  endpoints only; other providers reject it with `400`.
+- Request `assets` — images keyed by reference string
+  (`{type: "image", format: "png"|"jpg"|"jpeg", data_base64}`), referenced from
+  `state`/`instructions`/`criteria`; every asset must be referenced at least
+  once or the request fails with `400`. `image_url` parts in `state` work too.
+- Answers may be `{type: "refusal"}` (provider declined that question; others
+  can still answer) and responses may carry top-level `annotations`
+  (`url_citation` sources for the whole request).
+- `usage` also reports `cost_details`, `input_tokens_details` and `is_byok`.
 
 Bare System One model ids such as `jev-1.13` and `jev-latest` map onto the
 `typesafe/` namespace, so a bare id can be sent in place of `typesafe/jev-1.13`.

@@ -12,6 +12,8 @@
 
   Chat completions `model` field (what a custom model's upstream id is sent as):
     https://docs.getbifrost.ai/api-reference/chat-completions/create-a-chat-completion.md
+  Full docs index (find more pages):
+    https://docs.getbifrost.ai/llms.txt
 
   Add more endpoint links here as we document the APIs this provider supports.
 
@@ -119,7 +121,7 @@ Notable optional fields:
 | `logit_bias` / `logprobs` / `top_logprobs`      | —                    | Log-prob controls.                                                                                               |
 | `tools` / `tool_choice` / `parallel_tool_calls` | —                    | Function (`function`/`custom`) calling; `tool_choice` also takes `allowed_tools`.                                |
 | `response_format`                               | `object`             | Format for the response.                                                                                         |
-| `reasoning`                                     | `object`             | `effort` (`none`–`xhigh`), `mode` (`standard`/`pro`), `summary` (`auto`/`concise`/`detailed`), and `max_tokens`. |
+| `reasoning`                                     | `object`             | `effort` (`none`/`minimal`/`low`/`medium`/`high`/`xhigh`), `mode` (`standard`/`pro`; OpenAI/Azure only), `summary` (`auto`/`concise`/`detailed`; OpenAI only), and `max_tokens`. |
 | `modalities`                                    | `string[]`           | Output modalities.                                                                                               |
 | `prediction`                                    | `object`             | Predicted output (OpenAI only).                                                                                  |
 | `web_search_options`                            | `object`             | Web search (OpenAI only).                                                                                        |
@@ -138,14 +140,16 @@ Notable optional fields:
 Which values `reasoning.effort` accepts depends on the upstream model behind the
 `provider/model` id, and bifrost forwards the value verbatim: a level the model
 does not support comes back as a 400 (`reasoning_effort must be one of …`) rather
-than being mapped. A reasoning model whose `supported_efforts` are absent has no
+than being mapped. OpenAI's own guide now also lists `max` (model-dependent; some GPT-6.x models reject `none`/`minimal`), but bifrost's schema enum is still `none`–`xhigh`. A reasoning model whose `supported_efforts` are absent has no
 selectable effort — send the `reasoning` object at all (including a bare `{}` to
 keep a mandatory model reasoning) rather than guessing a level.
 
 ### Response (non-streaming)
 
 OpenAI-style `chat.completion` with `service_tier`/`system_fingerprint` plus
-`extra_fields` (provider, `model_requested`, `model_deployment`, latency, etc.),
+`extra_fields` (`request_type`, `routing_info`, `latency`, `upstream_latency`, etc.;
+`provider`, `original_model_requested` and `resolved_model_used` are deprecated in
+favor of `routing_info`: `provider`, `model`, `requested_model`, `is_fallback`, …),
 and optional `search_results`, `videos`, and `citations` for web-search
 providers. `usage` includes token totals (`prompt_tokens_details`,
 `completion_tokens_details`), `tool_usage.web_search.num_requests`, and a `cost`
@@ -190,6 +194,12 @@ curl http://localhost:8080/v1/decisions \
 | `questions`         | `DecisionQuestion[]`                                 | Required, ≥1. Answers follow the same order.                                                                                                   |
 | `safety_identifier` | `string`                                             | Stable end-user id, forwarded to providers that accept one (OpenAI).                                                                           |
 | `fallbacks`         | `string[]`                                           | Fallback models in `provider/model` format.                                                                                                    |
+| `prompt_cache_key`  | `string`                                             | Partitions prompt-cache reuse; forwarded to OpenAI, dropped elsewhere. `prompt_cache_options` (`mode` `implicit`/`explicit`, `ttl` `30m`) likewise. |
+
+`input` arrays may also carry function/custom tool calls and their outputs, and
+parts may be `input_json` or `input_file` (`/v1/decisions` only; Gemini reads PDF,
+audio and video, other providers 400). A request can also be sent as
+`multipart/form-data` (JSON in a `request` part, images as file parts).
 
 `DecisionInputMessage` is `{type?: "message", role, content}` with `content` a
 string or an array of `{type: "input_text", text}` /
@@ -200,9 +210,9 @@ URL or an http(s) URL; `detail` is `low`/`high`/`auto`/`original`).
 
 | Field          | Type                                         | Notes                                                                                                                                                          |
 | -------------- | -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `type`         | `"predicate" \| "choice" \| "score"`         | Required. `predicate` yields the probability a condition is true (Typesafe's `noul`), `choice` one of the choices, `score` a probability-weighted level index. |
+| `type`         | `"predicate" \| "choice" \| "score" \| "box"`         | Required. `predicate` yields the probability a condition is true (Typesafe's `noul`), `choice` one of the choices, `score` a probability-weighted level index, `box` the edges of a box around the subject in an image (Typesafe Jev 1.14). |
 | `name`         | `string`                                     | Optional; the answer carries it back (OpenAI sends null for an unnamed question).                                                                              |
-| `instructions` | `string \| object \| array`                  | The question; structured data is preserved losslessly for providers that accept it.                                                                            |
+| `instructions` | `string \| object \| array`                  | The question; may be a list of `input_text`/`input_image`/`input_json` parts; structured data is preserved losslessly for providers that accept it.                                                                            |
 | `criteria`     | `{true?, false?}`                            | Predicate only, read by Typesafe-based models.                                                                                                                 |
 | `choices`      | `{value: string \| boolean, description?}[]` | Choice only.                                                                                                                                                   |
 | `levels`       | `{label, description?}[]`                    | Score only, ordered lowest first.                                                                                                                              |
@@ -215,13 +225,13 @@ URL or an http(s) URL; `detail` is `low`/`high`/`auto`/`original`).
 | `model`        | `string`           | Model that performed the decision.                                              |
 | `answers`      | `DecisionAnswer[]` | One per question, in question order.                                            |
 | `usage`        | `BifrostLLMUsage`  | Token totals plus the `cost` breakdown.                                         |
-| `extra_fields` | `object`           | `request_type`, `provider`, `model_requested`, `model_deployment`, `latency`, … |
+| `extra_fields` | `object`           | `request_type`, `routing_info`, `latency`, `upstream_latency`, …                |
 | `routing`      | `object`           | Laya only: the checkpoint that answered and why.                                |
 
 `DecisionAnswer` carries `type` (the question's type, or `refusal` when the
 model declined), `name`, and the type's result: `probability` for a predicate,
 `choice` for a choice, `score` plus `legend` (level index → description) for a
-score, with `probabilities` (`{value, label?, probability}[]`) and `confidence`
+score, `box` (`top`/`bottom`/`left`/`right`, 0–1 fractions of the image) for a box, with `probabilities` (`{value, label?, probability}[]`) and `confidence`
 where supplied. Laya adds `answer_confidence`, `action`, `abstention`,
 `abstention_threshold` and `low_confidence`.
 

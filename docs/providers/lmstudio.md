@@ -9,6 +9,10 @@
     https://lmstudio.ai/docs/developer/openai-compat/decisions.md
   System One:
     https://lmstudio.ai/docs/developer/jev-compat/systemone.md
+    https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md#post-v1systemone-typesafe-compatible-system-one-api
+  OpenAI decisions reference (request/response shape):
+    https://developers.openai.com/api/docs/guides/decisions
+    https://developers.openai.com/api/reference/resources/decisions/methods/create
   Model load (a decision model must be loaded before it can answer):
     https://lmstudio.ai/docs/developer/rest/load.md
 
@@ -53,7 +57,7 @@ curl http://localhost:1234/api/v1/models \
 | `capabilities`                      | `object`                             | Absent for embedding/decision models.                                                                                     |
 | `capabilities.vision`               | `boolean`                            | Vision/image input support.                                                                                               |
 | `capabilities.trained_for_tool_use` | `boolean`                            | Trained for tool/function calling.                                                                                        |
-| `capabilities.reasoning`            | `object`                             | `{ allowed_options: ("off"\|"on"\|"low"\|"medium"\|"high")[], default }`.                                                 |
+| `capabilities.reasoning`            | `object`                             | `{ allowed_options: ("off"\|"on"\|"low"\|"medium"\|"high")[], default }`; optional, absent when no reasoning config is exposed.  |
 | `decision_type`                     | `string`                             | Decision model type; only present for decision models when available.                                                     |
 | `has_vision_adapter`                | `boolean`                            | Whether the decision model has a vision adapter; only present for decision models.                                        |
 | `description`                       | `string \| null`                     | Model description; absent for embedding and decision models.                                                              |
@@ -126,7 +130,8 @@ curl http://localhost:1234/api/v1/models/load \
 ## Decisions
 
 `POST /v1/decisions` — OpenAI-compatible decisions (see
-`docs/providers/openai.md` for the full request/response shape).
+`docs/providers/openai.md` for the full request/response shape). The OpenAI
+Python client needs 3.26.0+ for `client.decisions`.
 
 Requires a **loaded decision model** — a model the model list reports as
 `type: "decision"` — not a regular chat model. Load it first through

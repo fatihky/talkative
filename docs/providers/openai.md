@@ -7,8 +7,10 @@
     https://developers.openai.com/api/docs/guides/decisions-voice.md
   Reasoning models (effort levels):
     https://developers.openai.com/api/docs/guides/reasoning.md
-  Using GPT-6 (per-model effort support):
+  Using GPT-6.2 (per-model effort support, unsupported parameters):
     https://developers.openai.com/api/docs/guides/latest-model.md
+  Create decision (request/response schema, limits):
+    https://developers.openai.com/api/reference/resources/decisions/methods/create.md
 
   Chat completions `model` field (what a custom model's upstream id is sent as):
     https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create.md
@@ -28,8 +30,19 @@
 `reasoning_effort` (top-level on chat completions, `reasoning.effort` on
 responses) is model-dependent: values can include `none`, `minimal`, `low`,
 `medium`, `high`, `xhigh` and `max`. `none` disables reasoning but is not
-accepted everywhere — e.g. `gpt-6-astra` and `gpt-6.1-sol` return a 400 for it,
-so the request is rejected outright rather than mapped to a neighbour.
+accepted everywhere — e.g. `gpt-6-astra`, `gpt-6.2-astra` and `gpt-6.2-sol`
+return a 400 for it, so the request is rejected outright rather than mapped to
+a neighbour. `gpt-6.1-sol` takes neither `none` nor `minimal` and defaults to
+`medium`; OpenAI's GPT-6.2 migration advice is to use `low` where `none` or
+`minimal` was used before. Defaults are model-dependent (`gpt-5.5`, `gpt-6.1-sol`,
+`gpt-6-sol` and `gpt-6-luna` default to `medium`).
+
+GPT-6 Astra, GPT-6.1 Sol and GPT-6.2 models also differ in the rest of the
+chat-completions surface: GPT-6.2 requests should omit `temperature`, `top_p`,
+`logprobs` and `top_logprobs`, and function calling on GPT-6 Astra / GPT-6.1 Sol
+(and tool calling on GPT-6.2) requires the Responses API rather than chat
+completions. `reasoning.mode` (`standard` | `pro`) is a Responses-only option on
+GPT-5.6 and GPT-6 models and is independent of effort.
 
 `GET /v1/models` reports no capability info, so a model's supported efforts are
 unknown to the app and no `reasoning_effort` is sent at all. Set the model's
@@ -39,8 +52,9 @@ none") to have an effort sent — a value the model doesn't take is a 400.
 ## Decisions
 
 `POST /v1/decisions` — evaluates one shared `input` against a list of
-`questions` and returns one typed answer per question, in order. Public beta;
-`gpt-6-luna` is the only model currently available.
+`questions` and returns one typed answer per question, in order. Generally
+available (it was a public beta earlier); `gpt-6-luna` is the only supported
+model.
 
 ```bash
 curl https://api.openai.com/v1/decisions \
@@ -67,13 +81,22 @@ curl https://api.openai.com/v1/decisions \
 | Field       | Type                               | Notes                                           |
 | ----------- | ---------------------------------- | ----------------------------------------------- |
 | `model`     | `string`                           | Required. The model that evaluates the request. |
-| `input`     | `string \| DecisionInputMessage[]` | Required. Shared evidence for every question.   |
-| `questions` | `DecisionQuestion[]`               | Required. Each carries a unique `name`.         |
+| `input`     | `string \| DecisionInputItem[]`    | Required. Shared evidence for every question.   |
+| `questions` | `DecisionQuestion[]`               | Required. 1-400 per request, each with a unique `name`. |
+| `prompt_cache_key` | `string`                    | Optional. Partitions prompt-cache reuse.        |
+| `prompt_cache_options` | `{mode, ttl}`           | Optional. `mode` `implicit` (default) or `explicit`; `ttl` `30m`. |
+| `safety_identifier` | `string`                   | Optional. Opaque end-user identifier.           |
 
-`DecisionInputMessage` is `{ role: "user", content: string \| parts[] }`, where a
-part is `{type: "input_text", text}` or `{type: "input_image", image_url}`.
-Images must be inline base64 data URLs — hosted http(s) urls and `file_id`
-inputs are not supported by this endpoint.
+`DecisionInputItem` is a conversation item: user messages (`input_text`,
+`input_image`, `input_json` parts), developer/system messages (text only; system
+is treated as developer), assistant messages (output text or refusals), and
+function / custom tool calls with their outputs (text and images, matched by
+`call_id`). A user message's `content` may also be a plain string. Images are
+inline base64 data URLs or publicly accessible http(s) URLs (optional `detail`:
+`low` | `high` | `auto` | `original`); `file_id` inputs, files, audio and item
+references are not supported. `input_json` is `{type: "input_json", data}`
+(user role only; max 32 nesting levels, 10,000 values, 256 KiB of compact JSON).
+Text and image parts accept `prompt_cache_breakpoint: {mode: "explicit"}`.
 
 ### Question
 
@@ -81,7 +104,7 @@ inputs are not supported by this endpoint.
 | -------------- | ------------------------------------ | ----------------------------------------------------------- |
 | `type`         | `"predicate" \| "choice" \| "score"` | Required.                                                   |
 | `name`         | `string`                             | Identifier echoed back on the answer.                       |
-| `instructions` | `string`                             | The question, plus what to look for.                        |
+| `instructions` | `string \| parts[]`                  | The question, plus what to look for. May be a non-empty array of `input_text` / `input_image` parts to give a question its own images. |
 | `choices`      | `{value, description?}[]`            | `choice` only: the selectable values.                       |
 | `levels`       | `{label, description?}[]`            | `score` only: ordered lowest → highest; indices start at 0. |
 
@@ -130,8 +153,29 @@ that depends on an earlier answer needs a second request.
 | `answers[].probabilities` | `array`  | `choice`/`score`: the distribution over values or levels.                                  |
 | `answers[].confidence`    | `number` | `choice`/`score`: model confidence in the answer.                                          |
 
-Pricing is input-only ($0.10 per 1M tokens for `gpt-6-luna`): no cache-read,
-cache-write or output-token charges, though long-context input pricing
-multipliers and regional processing premiums apply. Zero Data Retention and
-HIPAA use are supported for eligible customers; data residency and regional
-processing are supported in the United States and Europe (EEA + Switzerland).
+The response also carries `model` and `usage` (`input_tokens`,
+`input_tokens_details.{cached_tokens,cache_write_tokens}` — both already counted
+in `input_tokens` — `output_tokens`, `output_tokens_details.reasoning_tokens`,
+`total_tokens`). A refusal is `{type: "refusal", name}` and does not stop the
+other questions from being answered.
+
+### Prompt caching and usage
+
+By default an implicit cache breakpoint is placed at the end of shared `input`
+(reusable prefix must be at least 1,024 tokens; question content is outside the
+prefix). Add `prompt_cache_breakpoint: {"mode": "explicit"}` to input parts and
+set `prompt_cache_options.mode` to `"explicit"` to control the boundary; with no
+marked boundary nothing is cached. Breakpoints are not supported in question
+instructions. `GET /v1/organization/usage/decisions` reports organization
+Decisions token usage and request counts (admin key with `api.usage.read`).
+
+### Pricing and availability
+
+Uncached input costs $0.10 per 1M tokens for `gpt-6-luna`; cache hits are
+discounted and cache writes are charged, at the standard `gpt-6-luna` caching
+rates. Output tokens are not charged. Long-context input pricing multipliers and
+regional processing premiums apply. Zero Data Retention and HIPAA use are
+supported for eligible customers; data residency is available in all supported
+API regions and regional processing in the United States and Europe (EEA +
+Switzerland). GPT-Live can call Decisions natively (see the voice guide linked
+above).
