@@ -63,7 +63,7 @@ import type { ArtifactKind } from './lib/artifacts';
 export type ThinkingLevel = 'off' | 'low' | 'medium' | 'high' | 'max';
 export type ToolId = string;
 export type ProviderId = string;
-export type LoadStatus = 'idle' | 'loading' | 'ready' | 'error';
+type LoadStatus = 'idle' | 'loading' | 'ready' | 'error';
 export type ParamScope = 'message' | 'chat' | 'global';
 export type ConnStatus = 'connected' | 'degraded' | 'offline';
 
@@ -78,7 +78,7 @@ export type Draft = {
   paramScope: ParamScope;
 };
 
-export type HomeState = {
+type HomeState = {
   draft: Draft;
   models: {
     items: Model[];
@@ -104,7 +104,7 @@ export type ModelKind = 'llm' | 'embedding' | 'decision' | 'systemone';
 export type DecisionKind = 'decision' | 'systemone';
 
 /* upstream metadata surfaced in settings; only local runtimes report it */
-export type ModelMeta = {
+type ModelMeta = {
   architecture?: string | undefined;
   quantization?: string | undefined;
   format?: string | undefined;

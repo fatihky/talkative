@@ -38,7 +38,7 @@ import { createPortal } from 'react-dom';
 import type { Drag } from './drag';
 
 /* a press that moves this far (px) picks the row up instead of tapping it */
-export const DRAG_THRESHOLD = 8;
+const DRAG_THRESHOLD = 8;
 const EDGE = 56;
 const MAX_SPEED = 12;
 
@@ -71,7 +71,7 @@ const Ctx = createContext<TouchDragValue | null>(null);
 const CONTROL = 'button, a, input, textarea, select, [contenteditable="true"]';
 
 /** the zone under a viewport point: folder id, '' for the unfiled area, null for neither */
-export function dropIdAt(x: number, y: number): string | null {
+function dropIdAt(x: number, y: number): string | null {
   const el = document.elementFromPoint(x, y);
   const zone = el?.closest('[data-drop-id]');
   return zone instanceof HTMLElement ? (zone.dataset.dropId ?? '') : null;
@@ -258,7 +258,7 @@ export function TouchDragProvider({
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 
-export function useTouchDrag() {
+function useTouchDrag() {
   const ctx = useContext(Ctx);
   if (!ctx) throw new Error('useTouchDrag outside TouchDragProvider');
   return ctx;

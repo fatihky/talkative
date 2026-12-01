@@ -65,7 +65,7 @@ const parseJson = (raw: string): Record<string, unknown> | null => {
   }
 };
 
-export const parseClassification = (raw: string): Classification => {
+const parseClassification = (raw: string): Classification => {
   const obj = parseJson(raw);
   if (!obj) return {};
   const category = clean(obj.category, 40);

@@ -104,7 +104,7 @@ const historyTokens = (thread: Thread | undefined): number =>
     : 0;
 
 /** `history` is the token count of the open thread's branch (0 on home). */
-export const estimate = (
+const estimate = (
   draft: Pick<Draft, 'text' | 'attachments'>,
   model: Model | null,
   history: number,

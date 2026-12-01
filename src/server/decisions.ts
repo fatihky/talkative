@@ -92,7 +92,7 @@ export const supportsSystemOne = (c: Compatibility): boolean =>
   SYSTEMONE_PATH[c] !== null;
 
 /* the upstream path for a run kind; null means the compatibility can't serve it */
-export const decisionPath = (
+const decisionPath = (
   c: Compatibility,
   kind: DecisionKind,
 ): string | null =>
@@ -568,7 +568,7 @@ const toUsage = (payload: unknown): MessageUsage | undefined => {
 };
 
 /** the answers one upstream response holds, in question order, in the canonical shape */
-export const normalizeAnswers = (
+const normalizeAnswers = (
   questions: DecisionQuestion[],
   payload: unknown,
   mapForm: boolean,

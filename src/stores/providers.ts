@@ -31,7 +31,7 @@ import { providersApi } from '../lib/api';
 import type { ProviderConnection, ProviderConnectionInput } from '../types';
 import { errorText, modelsActions } from './models';
 
-export type ProviderCatalog = {
+type ProviderCatalog = {
   status: 'loading' | 'ready' | 'error';
   count: number;
   syncedAt?: number | undefined;

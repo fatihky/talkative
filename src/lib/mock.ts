@@ -21,7 +21,7 @@
  */
 import type { Model, Provider, Suggestion } from '../types';
 
-export const PROVIDERS: Provider[] = [
+const PROVIDERS: Provider[] = [
   { id: 'anthropic', label: 'Anthropic', status: 'ok' },
   { id: 'openai', label: 'OpenAI', status: 'ok' },
   { id: 'google', label: 'Google', status: 'ok' },

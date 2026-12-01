@@ -48,7 +48,7 @@ export const MAX_DECISION_OPTION_KEY = 100;
 export const MAX_DECISION_BATCH_ITEMS = 100;
 export const MAX_DECISION_BATCH_LABEL = 80;
 
-export type DecisionBatchItemStatus =
+type DecisionBatchItemStatus =
   | 'idle'
   | 'queued'
   | 'running'
@@ -105,7 +105,7 @@ export type DecisionDraft = {
   batchItems?: DecisionBatchItem[] | undefined;
 };
 
-export const QUESTION_TYPES: {
+const QUESTION_TYPES: {
   type: DecisionQuestionType;
   label: string;
   hint: string;
@@ -134,7 +134,7 @@ const NAME_PREFIX: Record<DecisionQuestionType, string> = {
 };
 
 /** the first unused `<prefix>_n` for this question type */
-export const nextQuestionName = (
+const nextQuestionName = (
   questions: DecisionQuestion[],
   type: DecisionQuestionType,
 ): string => {

@@ -28,7 +28,7 @@ import { ValidationError } from './errors';
 /* better-auth's default minimum password length */
 const MIN_PASSWORD = 8;
 
-export const toUserDto = (u: UserRow): AdminUser => ({
+const toUserDto = (u: UserRow): AdminUser => ({
   id: u.id,
   name: u.name,
   email: u.email,

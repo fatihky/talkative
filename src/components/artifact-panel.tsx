@@ -500,7 +500,7 @@ function FullscreenPreview({
   );
 }
 
-export function ArtifactEmptyState() {
+function ArtifactEmptyState() {
   return (
     <div className="flex h-full flex-col items-center justify-center gap-2 px-6 py-10 text-center">
       <I n="grid" s={28} className="text-[var(--text-3)]" />

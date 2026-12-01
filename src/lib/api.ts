@@ -176,7 +176,7 @@ export const searchApi = {
   },
 };
 
-export type CatalogResponse = {
+type CatalogResponse = {
   items: Model[];
   syncedAt: number;
   providerCount: number;
@@ -296,7 +296,7 @@ const overridePath = (id: string) =>
   `/api/model-overrides/${encodeURIComponent(id)}`;
 
 /** a PUT body; unset keys (or null) mean "keep what the provider reports" */
-export type ModelOverrideInput = {
+type ModelOverrideInput = {
   custom?: boolean;
   connectionId?: number;
   remoteId?: string;
@@ -572,7 +572,7 @@ export const usersApi = {
     }),
 };
 
-export const fetchRegistrationStatus = () =>
+const fetchRegistrationStatus = () =>
   request<{ enabled: boolean; hasUsers: boolean }>('/api/registration-status');
 
 export async function fetchFolders(dev: DevFlags): Promise<Folder[]> {

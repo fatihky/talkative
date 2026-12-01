@@ -93,7 +93,7 @@ const truncateStr = (v: unknown, max: number): string => {
 };
 
 /** validates and normalizes the raw args into a clean question set */
-export const normalizeAskUserRequest = (
+const normalizeAskUserRequest = (
   args: Record<string, unknown>,
 ): { questions: QuestionDef[]; allow_other: boolean; timeout_ms: number } => {
   const globalAllowOther =

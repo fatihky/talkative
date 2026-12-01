@@ -123,7 +123,7 @@ const toDraft = (r: DecisionRun, cached?: DecisionDraft | null): DecisionDraft =
 const sorted = (items: DecisionRun[]) =>
   [...items].sort((a, b) => b.updatedAt - a.updatedAt);
 
-export const setDecisionItems = (items: DecisionRun[]) =>
+const setDecisionItems = (items: DecisionRun[]) =>
   set({ items: sorted(items) });
 
 const upsert = (items: DecisionRun[], run: DecisionRun) =>

@@ -9,6 +9,10 @@ The log starts on 2026-10-14; changes made before that are not backfilled.
 
 ## [Unreleased]
 
+### Removed
+
+- Remove unused exports, three unused UI primitives (`badge-dot`, `pill`, `sec-label`), and unused `nanoid`, `lucide-react` and `@opentelemetry/instrumentation` dependencies, and add `knip` (`pnpm knip`) and `pnpm typecheck`.
+
 ### Added
 
 - Add collapsible provider groups to the model picker list; a group header toggles its models, collapsed rows are skipped by arrow keys and Enter, and a search still shows every match.

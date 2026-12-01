@@ -500,7 +500,7 @@ export const removeOverride = async (
     );
 
 /* dropping a connection takes its overrides (and user-added models) with it */
-export const dropConnectionOverrides = async (connectionId: number) =>
+const dropConnectionOverrides = async (connectionId: number) =>
   getDb()
     .delete(modelOverrides)
     .where(eq(modelOverrides.connectionId, connectionId));

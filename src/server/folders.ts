@@ -53,7 +53,7 @@ const parseName = (v: unknown): string => {
 };
 
 /* undefined = leave as is, null = top level */
-export const parseFolderRef = (v: unknown, field: string) => {
+const parseFolderRef = (v: unknown, field: string) => {
   if (v === undefined || v === null) return v;
   if (typeof v !== 'string' || !isUuid(v))
     throw new ValidationError(`${field} must be a folder id or null`);

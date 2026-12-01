@@ -98,7 +98,7 @@ export type ToolOutput = string | { result: string; raw?: string | undefined };
  * it to `run` as `ctx.apiKey`. providers without a key (`default`, `direct`, …) are
  * listed here with `keyed: false` and always usable.
  */
-export type ToolProvider = {
+type ToolProvider = {
   id: ProviderId;
   /* provider-key id in the registry, or null when the backend needs no key */
   key?: ProviderId | undefined;
@@ -194,11 +194,11 @@ const REGISTRY = new Map<ToolId, ServerTool>(
 );
 
 /* results are capped so one big page can't eat the context window */
-export const RESULT_MAX = 20_000;
+const RESULT_MAX = 20_000;
 /* raw responses only feed the ui, so they get more room (artifact snapshots live here) */
-export const RAW_MAX = 1_500_000;
+const RAW_MAX = 1_500_000;
 
-export const truncate = (s: string, max = RESULT_MAX) =>
+const truncate = (s: string, max = RESULT_MAX) =>
   s.length <= max
     ? s
     : `${s.slice(0, max)}\n… [truncated ${s.length - max} chars]`;

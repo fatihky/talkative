@@ -3,7 +3,7 @@ export type Drag = { kind: 'chat' | 'folder'; id: string };
 export const DRAG_MIME = 'application/x-talkative';
 
 /* pointer-based drag (touch and pen, where HTML5 drag & drop never fires) */
-export type TouchDrag = {
+type TouchDrag = {
   drag: Drag;
   /* where the finger is now, in viewport px */
   x: number;
@@ -17,6 +17,6 @@ export type TouchDrag = {
 };
 
 /** a press that moves this far (px) becomes a drag instead of a tap; below it the row clicks or scrolls */
-export const DRAG_THRESHOLD = 8;
+const DRAG_THRESHOLD = 8;
 
 export const indent = (depth: number) => 10 + depth * 12;

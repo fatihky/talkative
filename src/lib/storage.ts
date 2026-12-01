@@ -75,7 +75,7 @@ export const debouncedSet = (key: string, value: unknown, ms = 400): void => {
   );
 };
 
-export const flushPending = (): void => {
+const flushPending = (): void => {
   // no-op hook kept for tests/reload flows
 };
 

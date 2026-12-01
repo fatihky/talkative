@@ -60,7 +60,7 @@ export const useFoldersStore = create<FoldersState>()(() => ({
 }));
 
 /* recency groups past YESTERDAY start folded on a fresh install */
-export const DEFAULT_COLLAPSED: Record<string, boolean> = {
+const DEFAULT_COLLAPSED: Record<string, boolean> = {
   'PREVIOUS 7 DAYS': true,
   'PREVIOUS 30 DAYS': true,
   OLDER: true,

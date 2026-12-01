@@ -28,13 +28,13 @@ export const isSystemOneModel = (m: Model): boolean =>
 export const isDecisionCapable = (m: Model): boolean =>
   isDecisionModel(m) || isSystemOneModel(m);
 
-export const isEmbeddingModel = (m: Model): boolean =>
+const isEmbeddingModel = (m: Model): boolean =>
   kindOf(m) === 'embedding';
 
 /* capability keywords a model matches, so the pickers' search can be queried
    by capability rather than name alone: "vi" → vision, "de" → decision models,
    "systemone" → the whole decision family (System One + decision models). */
-export const capabilityTerms = (m: Model): string => {
+const capabilityTerms = (m: Model): string => {
   const terms: string[] = [];
   if (m.capabilities.thinking) terms.push('thinking', 'reasoning');
   if (m.capabilities.vision) terms.push('vision');

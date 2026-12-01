@@ -62,7 +62,7 @@ export type Artifact = {
   versions: ArtifactVersion[];
 };
 
-export const parseSnapshot = (raw: string | undefined) => {
+const parseSnapshot = (raw: string | undefined) => {
   if (!raw) return null;
   try {
     const v = JSON.parse(raw) as Partial<ArtifactSnapshot>;

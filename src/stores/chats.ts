@@ -76,7 +76,7 @@ export const setClassifying = (chatId: string, on: boolean) =>
   set({ classifying: { ...get().classifying, [chatId]: on } });
 
 /* `limit` ids at most, most messages first; a chat with no model yet never counts */
-export const recentModelIds = (
+const recentModelIds = (
   items: ChatSummary[],
   limit = 3,
 ): string[] => {

@@ -131,7 +131,7 @@ export const parseTimestampPrefix = (
 };
 
 /* the inverse of parseTimestampPrefix: epoch ms → "[yyyy/mm/dd HH:mm]" in local time */
-export const formatTimestampPrefix = (ts: number): string => {
+const formatTimestampPrefix = (ts: number): string => {
   const d = new Date(ts);
   const p = (n: number) => String(n).padStart(2, '0');
   return `[${d.getFullYear()}/${p(d.getMonth() + 1)}/${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}]`;

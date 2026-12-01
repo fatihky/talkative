@@ -39,7 +39,7 @@ import {
 } from './models';
 import { uiActions } from './ui';
 
-export type OverrideConnection = { id: number; name: string };
+type OverrideConnection = { id: number; name: string };
 
 type ModelOverridesState = {
   items: Model[];

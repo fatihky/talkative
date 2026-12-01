@@ -23,7 +23,7 @@ export async function getSession() {
   return session;
 }
 
-export async function requireAuth() {
+async function requireAuth() {
   const session = await getSession();
   if (!session) {
     throw new Error('Unauthorized');

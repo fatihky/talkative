@@ -92,7 +92,7 @@ import { uiActions, useUIStore } from './ui';
 const LEVELS: ThinkingLevel[] = ['off', 'low', 'medium', 'high', 'max'];
 const WORKSPACE_DEFAULT_MODEL = 'claude-4.5-sonnet';
 
-export const defaultDraft = (modelId: string): Draft => ({
+const defaultDraft = (modelId: string): Draft => ({
   text: '',
   attachments: [],
   modelId,
@@ -142,7 +142,7 @@ export const setComposerEl = (el: HTMLTextAreaElement | null) => {
 const chatTools = new Map<string, ToolPreferences>();
 
 /** points the composer's tool bar at `context`'s own selection, or the defaults on home */
-export const applyContextTools = (context: string) => {
+const applyContextTools = (context: string) => {
   const own = context === 'new' ? undefined : chatTools.get(context);
   const sel = own ?? get().defaultTools;
   setDraft({
@@ -197,7 +197,7 @@ export type LastParams = {
 
 /* ── selectors ───────────────────────────────────────────────────── */
 
-export const findModel = (items: Model[], id: string): Model | null =>
+const findModel = (items: Model[], id: string): Model | null =>
   items.find((m) => m.id === id) ?? null;
 
 export const getSelectedModel = (): Model | null =>
@@ -244,10 +244,10 @@ export const effectiveGrants = (): Record<ToolId, boolean> => {
   );
 };
 
-export const enabledToolCount = (grants: Draft['toolGrants']): number =>
+const enabledToolCount = (grants: Draft['toolGrants']): number =>
   TOOLS.filter((t) => grants[t.id] === true).length;
 
-export const useEnabledToolCount = () =>
+const useEnabledToolCount = () =>
   useDraftStore((s) => enabledToolCount(s.toolGrants));
 
 /** files the home draft's next chat into `id` (null = unfiled), for the folder screen */

@@ -1,0 +1,24 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "tags": [
+    "-lintignore"
+  ],
+  "entry": [
+    "src/pages/**/*.{ts,tsx}",
+    "src/pages.gen.ts",
+    "src/waku.client.tsx",
+    "src/middleware/**/*.ts",
+    "scripts/*.ts",
+    "waku.config.ts",
+    "bin/*.mjs"
+  ],
+  "project": [
+    "src/**/*.{ts,tsx}",
+    "scripts/**/*.ts",
+    "*.{ts,mjs}",
+    "bin/*.mjs"
+  ],
+  "ignoreDependencies": [
+    "tailwindcss"
+  ]
+}

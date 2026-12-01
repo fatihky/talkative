@@ -29,7 +29,7 @@
 import { create } from 'zustand';
 import { LS } from '../lib/storage';
 
-export type PanelMode = 'closed' | 'context' | 'artifact';
+type PanelMode = 'closed' | 'context' | 'artifact';
 
 export type PanelTab = 'context' | 'artifact' | 'preview';
 

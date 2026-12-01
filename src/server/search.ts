@@ -113,7 +113,7 @@ export const parseQuery = (input: string): ParsedQuery => {
 const escapeLike = (s: string) => s.replace(/[\\%_]/g, (c) => `\\${c}`);
 
 /* a window around the first case-insensitive hit of `q`, with that hit marked */
-export const windowSnippet = (text: string, q: string) => {
+const windowSnippet = (text: string, q: string) => {
   const at = text.toLowerCase().indexOf(q.toLowerCase());
   if (at < 0) return text.slice(0, SNIPPET).replace(/\s+/g, ' ').trim();
   const start = Math.max(0, at - SNIPPET / 2);

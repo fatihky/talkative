@@ -33,7 +33,7 @@ import {
 } from '../lib/api';
 import type { ConnStatus, Provider } from '../types';
 
-export type QueuedMessage = {
+type QueuedMessage = {
   chatId: string;
   msgId: string;
   payload: OutgoingMessage;

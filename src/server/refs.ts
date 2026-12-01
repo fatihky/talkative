@@ -49,7 +49,7 @@ const refIds = (
 ];
 
 /* memory facts by id; a deleted or foreign memory is simply absent */
-export const attachedMemories = async (
+const attachedMemories = async (
   db: Db,
   userId: string,
   msgs: Pick<MessageRow, 'attachments'>[],
@@ -64,7 +64,7 @@ export const attachedMemories = async (
 };
 
 /* other chats by id, inlined as their visible branch's transcript */
-export const attachedChats = async (
+const attachedChats = async (
   db: Db,
   userId: string,
   msgs: Pick<MessageRow, 'attachments'>[],

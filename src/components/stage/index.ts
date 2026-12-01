@@ -9,6 +9,4 @@
  *   and the stage's file drops.
  */
 
-export { HomeBannerStack } from './banner-stack';
-export { addFromFiles, QuickActions } from './quick-actions';
 export { Stage } from './stage';

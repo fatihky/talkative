@@ -29,7 +29,7 @@
 
 import { useEffect, useRef } from 'react';
 
-export type Combo = string; // normalized: 'mod+k', 'ctrl+shift+p', 'escape', 'enter'
+type Combo = string; // normalized: 'mod+k', 'ctrl+shift+p', 'escape', 'enter'
 
 type Handlers = Record<string, (e: KeyboardEvent) => void>;
 
@@ -38,7 +38,7 @@ type Scope = { name: string; handlers: Handlers; suspended: boolean };
 const stack: Scope[] = [];
 let installed = false;
 
-export const comboOf = (e: KeyboardEvent): string => {
+const comboOf = (e: KeyboardEvent): string => {
   const parts: string[] = [];
   if (e.metaKey) parts.push('mod');
   if (e.ctrlKey) parts.push('ctrl');

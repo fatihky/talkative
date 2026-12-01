@@ -41,7 +41,7 @@ import type { InlineAttachment } from './runs';
 import { deleteUpload, readUpload } from './uploads';
 
 /* text attachments are inlined into the prompt; other binaries are stored but not read */
-export const TEXT_MAX = 200_000;
+const TEXT_MAX = 200_000;
 export const ATTACHMENT_MAX_BYTES = 10 * 1024 * 1024;
 export const IMAGE_MAX_BYTES = 20 * 1024 * 1024;
 
@@ -59,7 +59,7 @@ export const parseAttachmentId = (body: unknown): string | null => {
   return typeof b.id === 'string' && isUuid(b.id) ? b.id : null;
 };
 
-export const attachmentNotFound = () =>
+const attachmentNotFound = () =>
   Response.json({ error: 'attachment not found' }, { status: 404 });
 
 export const findAttachment = (db: Db, userId: string, id: string) =>

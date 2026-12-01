@@ -108,8 +108,8 @@ const FIRST_CHUNK_MS = 600_000;
 /* model round-trips per reply; the last one is offered no tools so it has to answer */
 const MAX_STEPS = 8;
 
-export type FinalStatus = Exclude<MessageStatus, 'streaming'>;
-export type RunFinal = { status: FinalStatus; error?: string | undefined };
+type FinalStatus = Exclude<MessageStatus, 'streaming'>;
+type RunFinal = { status: FinalStatus; error?: string | undefined };
 export type RunEvent =
   | { type: 'delta'; text: string }
   /* sent when a call starts and again when it settles; clients upsert by id */
@@ -216,7 +216,7 @@ export const prefixTurn = <T extends Turn>(
  * replays a stored message as provider turns: each tool step becomes an assistant
  * turn carrying the text written before it plus its calls, followed by the results
  */
-export const messageTurns = (
+const messageTurns = (
   m: Pick<MessageRow, 'role' | 'toolCalls'> & {
     content: string | ContentPart[];
   },
@@ -262,7 +262,7 @@ export type Refs = {
   chats: ChatTexts;
 };
 
-export const emptyRefs = (): Refs => ({
+const emptyRefs = (): Refs => ({
   notes: new Map(),
   memories: new Map(),
   chats: new Map(),
@@ -1062,7 +1062,7 @@ const findCatalogModel = async (
   }
 };
 
-export type ReasoningRequest = {
+type ReasoningRequest = {
   /* the effort the request carries; absent when the model must not be told one */
   effort?: ThinkingLevel | undefined;
   /* the composer asked for a level the model doesn't take; the transcript says so */
@@ -1079,7 +1079,7 @@ export type ReasoningRequest = {
  * selectable effort (`thinkingLevels: []`, e.g. a mandatory/default-only
  * reasoner) is sent none either, on every compatibility.
  */
-export const reasoningRequest = async (
+const reasoningRequest = async (
   userId: string,
   conn: ProviderConnectionRow,
   remoteId: string,

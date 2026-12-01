@@ -60,7 +60,7 @@ const PROVIDER_KEYS: ProviderKeyDef[] = [
 
 export const providerKeyDefs = (): ProviderKeyDef[] => PROVIDER_KEYS;
 
-export const providerKeyFor = (id: string): ProviderKeyDef | undefined =>
+const providerKeyFor = (id: string): ProviderKeyDef | undefined =>
   PROVIDER_KEYS.find((p) => p.id === id);
 
 /** the environment-defined key for a provider, or undefined when unset/blank */
@@ -104,7 +104,7 @@ const wherePk = (userId: string, provider: string) =>
     eq(toolCredentials.provider, provider),
   );
 
-export const toCredentialDto = (row: ToolCredentialRow): ToolCredential => ({
+const toCredentialDto = (row: ToolCredentialRow): ToolCredential => ({
   provider: row.provider,
   hasApiKey: !!row.apiKey,
   createdAt: row.createdAt.getTime(),

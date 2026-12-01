@@ -38,10 +38,10 @@ import { ARTIFACT_KINDS, type ArtifactKind } from '../lib/artifacts';
 import type { PublicArtifact } from '../types';
 import { ValidationError } from './providers';
 
-export const SLUG_MAX = 64;
+const SLUG_MAX = 64;
 
 /* model-chosen ids are loose; keep them url-safe */
-export const slugify = (v: unknown) =>
+const slugify = (v: unknown) =>
   (typeof v === 'string' ? v : '')
     .trim()
     .toLowerCase()

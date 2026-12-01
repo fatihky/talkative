@@ -117,7 +117,7 @@ export const modKey = (): string =>
     ? '⌘'
     : 'Ctrl';
 
-export const greeting = (d = new Date()): string => {
+const greeting = (d = new Date()): string => {
   const h = d.getHours();
   if (h < 12) return 'Good morning';
   if (h < 18) return 'Good afternoon';

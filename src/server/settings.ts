@@ -24,11 +24,11 @@ import type { EnvKeyAccess, SiteSettings } from '../types';
 import { ValidationError } from './errors';
 
 /* every settings key and its default; stored one row per key */
-export const SETTINGS_KEY = 'site';
+const SETTINGS_KEY = 'site';
 
 const ENV_KEY_ACCESSES: readonly EnvKeyAccess[] = ['all', 'admins', 'none'];
 
-export const defaultSiteSettings = (): SiteSettings => ({
+const defaultSiteSettings = (): SiteSettings => ({
   registrationEnabled: true,
   envKeyAccess: 'admins',
 });
@@ -56,7 +56,7 @@ export const getSiteSettings = async (): Promise<SiteSettings> => {
   return parseSiteSettings(row?.value);
 };
 
-export const saveSiteSettings = async (
+const saveSiteSettings = async (
   settings: SiteSettings,
 ): Promise<SiteSettings> => {
   const next = parseSiteSettings(settings);

@@ -79,7 +79,7 @@ const remaining = (res: Response): number | null => {
 };
 
 /* whether this response means "slow down now" (429, or a drained quota) */
-export const isRateLimited = (res: Response): boolean =>
+const isRateLimited = (res: Response): boolean =>
   res.status === 429 || remaining(res) === 0;
 
 const REMEMBER_MS = 30_000;

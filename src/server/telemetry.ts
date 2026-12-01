@@ -72,7 +72,7 @@ const tracer = () => trace.getTracer(SCOPE);
 type Capture = { span: boolean; event: boolean };
 
 /* opt-in, same switch (and values) the upstream GenAI instrumentations read */
-export const contentCapture = (): Capture => {
+const contentCapture = (): Capture => {
   const v =
     process.env.OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT?.trim().toUpperCase() ??
     '';
@@ -261,7 +261,7 @@ const consoleLine = (body: string, a: Attributes): string => {
  * a structured log record, correlated with `ctx` (default: the active span).
  * `print: false` keeps it out of the console (content-bearing events).
  */
-export const emitLog = (
+const emitLog = (
   level: Level,
   body: string,
   opts: {
@@ -307,7 +307,7 @@ const providerAttrs = (conn: ProviderConnectionRow): Attributes => ({
 const ERROR_TYPE = Symbol.for('talkative.otel.errorType');
 
 /** low-cardinality error.type for an exception */
-export const errorType = (e: unknown): string => {
+const errorType = (e: unknown): string => {
   if (e instanceof Error) {
     const tagged = (e as Error & { [ERROR_TYPE]?: string })[ERROR_TYPE];
     if (tagged) return tagged;
@@ -370,7 +370,7 @@ export const untraced = <T>(fn: () => T): T => context.with(ROOT_CONTEXT, fn);
 
 /* ---------- completions ---------- */
 
-export type CompletionUsage = {
+type CompletionUsage = {
   promptTokens?: number | undefined;
   completionTokens?: number | undefined;
   cachedTokens?: number | undefined;
@@ -379,7 +379,7 @@ export type CompletionUsage = {
   costUsd?: number | undefined;
 };
 
-export type CompletionEnd = {
+type CompletionEnd = {
   usage?: CompletionUsage | undefined;
   responseModel?: string | undefined;
   responseId?: string | undefined;
@@ -394,7 +394,7 @@ export type CompletionEnd = {
     | undefined;
 };
 
-export type CompletionFailure = {
+type CompletionFailure = {
   /* low-cardinality error.type; defaults to one derived from the exception */
   type?: string | undefined;
   cancelled?: boolean | undefined;
@@ -596,7 +596,7 @@ export const startCompletion = (opts: {
 
 /* ---------- agent runs ---------- */
 
-export type RunStatus = 'done' | 'stopped' | 'error' | 'interrupted';
+type RunStatus = 'done' | 'stopped' | 'error' | 'interrupted';
 
 export type AgentSpan = {
   span: Span;

@@ -145,7 +145,7 @@ export const paintHighlights = (ranges: Range[], current?: Range) => {
 };
 
 /* the stand-in a collapsed disclosure paints its hidden hits with */
-export const HIDDEN_ATTR = 'data-search-hidden';
+const HIDDEN_ATTR = 'data-search-hidden';
 /* out of the head's flow, so its (invisible) box is a 1px dot, not a line */
 const HIDDEN_CLS = 'absolute top-0 left-0 size-px overflow-hidden opacity-0';
 /* a disclosure the search opened, so it closes again once no hit is focused */

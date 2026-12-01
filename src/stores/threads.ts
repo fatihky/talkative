@@ -117,13 +117,13 @@ const queueKey = (chatId: string) => `queue.${chatId}`;
  * mirrors a chat's send queue into localStorage. queued turns live only in this
  * tab, so without this a refresh behind a running reply would drop them.
  */
-export const persistQueue = (chatId: string, queue: QueuedMessage[]) => {
+const persistQueue = (chatId: string, queue: QueuedMessage[]) => {
   if (queue.length > 0) LS.set(queueKey(chatId), queue);
   else LS.del(queueKey(chatId));
 };
 
 /** the queue of a chat this tab hasn't seen since the page loaded */
-export const readPersistedQueue = (chatId: string): QueuedMessage[] => {
+const readPersistedQueue = (chatId: string): QueuedMessage[] => {
   const raw = LS.get<unknown>(queueKey(chatId), []);
   return Array.isArray(raw) ? (raw as QueuedMessage[]) : [];
 };
