@@ -336,7 +336,9 @@ function ModelList({
   setIdx: (i: number) => void;
 }) {
   if (shown.length === 0) {
-    if (status === 'loading' || (isSyncing && chattableCount === 0)) {
+    /* 'idle' is the pre-boot state: the catalog is on its way, not absent */
+    const loading = status === 'idle' || status === 'loading' || isSyncing;
+    if (loading && chattableCount === 0) {
       return (
         <div className="flex flex-col items-center justify-center gap-2 py-6 text-[12px] muted">
           <span className="block size-4 shrink-0 animate-spin rounded-full border-2 border-[var(--accent)] border-t-transparent" />
