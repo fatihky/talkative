@@ -144,12 +144,12 @@ export function ModelPicker() {
       }`}
     >
       {label === null ? (
-        <span className="flex items-center gap-1.5 py-0.5">
-          <Skeleton w={60} h={10} />
+        <span className="flex items-center gap-1.5 py-0.5 muted">
           <span
             className="block size-2.5 shrink-0 animate-spin rounded-full border-2 border-[var(--muted)] border-t-transparent"
-            title="Loading models…"
+            aria-hidden="true"
           />
+          <span className="truncate">Loading…</span>
         </span>
       ) : (
         <span className="mp-main min-w-0">
