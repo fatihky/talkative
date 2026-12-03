@@ -39,10 +39,15 @@ export function useBanners(): Banner[] {
     s.providers.find((p) => p.status === 'rate_limited'),
   );
   const catalog = useModelsStore(
-    useShallow((s) => ({ status: s.status, lastSyncedAt: s.lastSyncedAt })),
+    useShallow((s) => ({
+      status: s.status,
+      lastSyncedAt: s.lastSyncedAt,
+      error: s.error,
+    })),
   );
   const providerErrors = useModelsStore(useShallow((s) => s.errors));
   const providerNames = useModelsStore(useShallow((s) => s.providerNames));
+  const dismissed = useModelsStore((s) => s.dismissedBanners);
   const providers = useProvidersStore((s) => s.items);
   const onHome = useUIStore((s) => s.context === 'new');
   /* only track token counts while overflowing, so typing doesn't churn the banner list */
@@ -70,6 +75,7 @@ export function useBanners(): Banner[] {
           { label: 'Retry', kind: 'retry-catalog' },
           { label: 'Configure provider', kind: 'configure-provider' },
         ],
+        dismissKey: `catalog|${catalog.error ?? ''}`,
       });
     }
     if (rl)
@@ -99,6 +105,7 @@ export function useBanners(): Banner[] {
           { label: 'Retry', kind: 'retry-catalog' },
           { label: 'Configure provider', kind: 'configure-provider' },
         ],
+        dismissKey: `providers|${errKeys.map((id) => `${id}=${providerErrors[id]}`).join(';')}`,
       });
     }
     if (ov.overflow && onHome)
@@ -111,11 +118,26 @@ export function useBanners(): Banner[] {
           { label: 'Trim attachments', kind: 'trim-attachments' },
         ],
       });
-    return out;
-  }, [connection, rl, catalog, providerErrors, providerNames, providers, onHome, ov]);
+    return out.filter(
+      (b) => !b.dismissKey || !dismissed.includes(b.dismissKey),
+    );
+  }, [
+    connection,
+    rl,
+    catalog,
+    providerErrors,
+    providerNames,
+    providers,
+    onHome,
+    ov,
+    dismissed,
+  ]);
 }
 
 export const bannerActions = {
+  dismissBanner(key: string) {
+    modelsActions.dismissBanner(key);
+  },
   bannerAction(kind: string) {
     switch (kind) {
       case 'retry-catalog':

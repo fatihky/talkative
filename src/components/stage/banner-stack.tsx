@@ -5,8 +5,10 @@
  * - Renders nothing with zero banners; collapsed shows only the first
  *   two, with an "N more notices" button to expand the rest.
  * - Level drives the icon and left-border color (warn/error highlighted).
- * - Only info banners get a ✕, and it just collapses the stack; warn/error
- *   are derived from live app state and can't be dismissed here.
+ * - Info banners get a ✕ that just collapses the stack. Model-loader error
+ *   banners (with a dismissKey) get a ✕ that hides that failure until it
+ *   changes or the catalog loads cleanly. Other warn/error banners are
+ *   derived from live app state and can't be dismissed here.
  * - Action buttons dispatch their kind through the global bannerAction
  *   handler (retry catalog, open settings, switch provider, pick a 1M
  *   model, drop the largest attachment).
@@ -62,12 +64,16 @@ export function HomeBannerStack({ items }: { items: Banner[] }) {
               {a.label}
             </button>
           ))}
-          {b.level === 'info' && (
+          {(b.level === 'info' || b.dismissKey) && (
             <button
               type="button"
               className="muted shrink-0 hover:text-[var(--text)]"
               aria-label="Dismiss"
-              onClick={() => actions.setNoticesExpanded(false)}
+              onClick={() =>
+                b.dismissKey
+                  ? actions.dismissBanner(b.dismissKey)
+                  : actions.setNoticesExpanded(false)
+              }
             >
               ✕
             </button>

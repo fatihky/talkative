@@ -15,6 +15,7 @@ The log starts on 2026-10-14; changes made before that are not backfilled.
 
 ### Added
 
+- Add a dismiss button to the model catalog and provider model-load error banners; the dismissed error stays hidden until it changes or the catalog loads cleanly.
 - Add collapsible provider groups to the model picker list; a group header toggles its models, collapsed rows are skipped by arrow keys and Enter, and a search still shows every match.
 - Add embedding models to the catalog: ollama embedding-only models and openrouter's `/api/v1/embeddings/models` are listed as `embedding` (badged in settings, kept out of the chat and decision pickers), and openai-compatible ids containing "embed" are classified the same way.
 - Add `embedding` as a model kind in the model override form so a provider's model can be marked as an embedding model by hand.

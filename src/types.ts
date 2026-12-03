@@ -272,6 +272,8 @@ export type Banner = {
   level: 'info' | 'warn' | 'error';
   text: string;
   actions?: { label: string; kind: string }[] | undefined;
+  /* set on banners the user may dismiss; the key identifies this failure */
+  dismissKey?: string | undefined;
 };
 
 export type Tool = {

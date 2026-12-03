@@ -16,6 +16,9 @@
  * - errors maps provider connection id → upstream message. one provider
  *   can fail (bad key, unreachable, undecryptable stored key) while the
  *   merged catalog is still 'ready', so banners report it separately.
+ * - dismissedBanners holds the dismissKey of error banners the user closed.
+ *   a key stays dismissed until the catalog loads with no provider errors
+ *   or a new catalog failure comes in, so a fresh failure shows again.
  * - retryCatalog() re-reads the dev flags and mirrors the outcome into
  *   network.lastError; providers.ts calls it after every create, update,
  *   enable, delete and manual refresh so the merged catalog follows the
@@ -42,6 +45,8 @@ type ModelsState = {
   /* connection id → upstream error, from GET /api/models */
   errors: Record<string, string>;
   providerNames: Record<string, string>;
+  /* dismissKeys of error banners the user closed */
+  dismissedBanners: string[];
 };
 
 export const useModelsStore = create<ModelsState>()(() => ({
@@ -51,6 +56,7 @@ export const useModelsStore = create<ModelsState>()(() => ({
   lastSyncedAt: null,
   errors: {},
   providerNames: {},
+  dismissedBanners: [],
 }));
 
 export const errorText = (e: unknown): string =>
@@ -78,6 +84,9 @@ export const applyModels = (m: {
     error: undefined,
     errors: m.errors ?? {},
     providerNames: m.providerNames ?? s.providerNames,
+    /* keep dismissals only while some provider still fails */
+    dismissedBanners:
+      m.errors && Object.keys(m.errors).length > 0 ? s.dismissedBanners : [],
   }));
   LS.set('cache.models', items);
   LS.set('cache.modelsAt', m.syncedAt);
@@ -87,10 +96,22 @@ export const setModelErrors = (errors: Record<string, string>) =>
   useModelsStore.setState({ errors });
 
 export const failModels = (error: string) => {
-  useModelsStore.setState({ status: 'error', isSyncing: false, error });
+  useModelsStore.setState({
+    status: 'error',
+    isSyncing: false,
+    error,
+    dismissedBanners: [],
+  });
 };
 
 export const modelsActions = {
+  dismissBanner(key: string) {
+    useModelsStore.setState((s) => ({
+      dismissedBanners: s.dismissedBanners.includes(key)
+        ? s.dismissedBanners
+        : [...s.dismissedBanners, key],
+    }));
+  },
   retryCatalog() {
     useModelsStore.setState({ status: 'loading', isSyncing: true });
     fetchModels(useNetworkStore.getState().dev)
