@@ -149,7 +149,7 @@ export function ModelPicker() {
             className="block size-2.5 shrink-0 animate-spin rounded-full border-2 border-[var(--muted)] border-t-transparent"
             aria-hidden="true"
           />
-          <span className="truncate">Loading…</span>
+          <span className="truncate">Loading models…</span>
         </span>
       ) : (
         <span className="mp-main min-w-0">

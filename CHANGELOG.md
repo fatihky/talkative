@@ -20,6 +20,10 @@ The log starts on 2026-10-14; changes made before that are not backfilled.
 - Add `embedding` as a model kind in the model override form so a provider's model can be marked as an embedding model by hand.
 - Add a regenerate button to the newest reply in the private chat (`/p`); it drops that reply and answers the same user turn again with the selected model.
 
+### Changed
+
+- Change the model picker button's loading label from "Loading…" to "Loading models…" while the model list request is in progress.
+
 ### Fixed
 
 - Fix bifrost routing details (provider, requested and deployed model) going missing now that upstream reports them under `extra_fields.routing_info`.
