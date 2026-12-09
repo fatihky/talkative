@@ -32,6 +32,7 @@ import { modelOverridesActions } from './model-overrides';
 import { notesActions } from './notes';
 import { prefsActions } from './prefs';
 import { providersActions } from './providers';
+import { transcriptionModelsActions } from './transcription-models';
 import { publishedActions } from './published';
 import { sendActions } from './send';
 import { threadsActions } from './threads';
@@ -68,6 +69,7 @@ export {  useProvidersStore } from './providers';
 export { usePublishedStore } from './published';
 export { type Msg,  useThreadsStore } from './threads';
 export { useToolsStore } from './tools';
+export { useTranscriptionModelsStore } from './transcription-models';
 export { type PrivateMsg, usePrivateStore } from './transient';
 export {  useUIStore } from './ui';
 
@@ -88,6 +90,7 @@ export const actions = {
   ...privateActions,
   ...bannerActions,
   ...providersActions,
+  ...transcriptionModelsActions,
   ...memoriesActions,
   ...artifactsActions,
   ...publishedActions,

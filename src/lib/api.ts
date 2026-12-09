@@ -69,6 +69,8 @@ import type {
   ToolPreferences,
   ToolProviderKey,
   ToolStatus,
+  TranscriptionModelsResponse,
+  TranscriptionSelection,
   UrlCitation,
   UserPrefs,
 } from '../types';
@@ -868,6 +870,51 @@ export async function uploadAttachment(
     throw new ApiError(res.status, body?.error ?? `upload → ${res.status}`);
   }
   return attachment;
+}
+
+/** the transcription model choice: separate from the chat model (/api/models) */
+export const transcriptionModelsApi = {
+  get: () => request<TranscriptionModelsResponse>('/api/transcription-models'),
+  /* picks one, or clears with null; answers the fresh state */
+  select: (choice: TranscriptionSelection | null) =>
+    request<TranscriptionModelsResponse>('/api/transcription-models', {
+      method: 'PUT',
+      body: JSON.stringify(choice ?? { modelId: null }),
+    }),
+};
+
+/**
+ * transcribes a recording (multipart `file`, like uploadAttachment) with the
+ * user's transcription model (picked in settings, never per request)
+ */
+export async function transcribe(
+  file: File,
+  opts: { language?: string; signal?: AbortSignal } = {},
+): Promise<string> {
+  const form = new FormData();
+  form.set('file', file);
+  if (opts.language) form.set('language', opts.language);
+  let res: Response;
+  try {
+    res = await fetch('/api/transcriptions', {
+      method: 'POST',
+      body: form,
+      ...(opts.signal ? { signal: opts.signal } : {}),
+    });
+  } catch (e) {
+    if (e instanceof DOMException && e.name === 'AbortError') throw e;
+    throw new ApiError(0, e instanceof Error ? e.message : 'network error');
+  }
+  if (!res.ok) {
+    const body = (await res.json().catch(() => null)) as {
+      error?: string;
+    } | null;
+    throw new ApiError(
+      res.status,
+      body?.error ?? `transcription → ${res.status}`,
+    );
+  }
+  return ((await res.json()) as { text: string }).text;
 }
 
 /** renames a stored attachment's display name (and download filename) */

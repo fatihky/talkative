@@ -206,6 +206,22 @@ export type ProviderConnection = {
   updatedAt: number;
 };
 
+/* the speech-to-text choice: separate from the chat model, picked in settings */
+export type TranscriptionSelection = {
+  connectionId: number;
+  modelId: string;
+};
+
+export type TranscriptionModelsResponse = {
+  /* what the microphone transcribes with; null until one is picked (or while its
+     provider is disabled) */
+  selected: TranscriptionSelection | null;
+  /* every transcription model the enabled providers have */
+  models: (TranscriptionSelection & { name: string })[];
+  /* per connection id: why listing its speech-to-text models failed */
+  errors: Record<string, string>;
+};
+
 export type ProviderConnectionInput = {
   name: string;
   baseUrl: string;
@@ -614,6 +630,11 @@ export type Prefs = {
   theme: 'light' | 'dark' | 'system';
   enterToSend: boolean;
   spellcheck: boolean;
+  /* ISO 639-1 code the microphone's recordings are in; '' = let the model detect it */
+  transcriptionLanguage: string;
+  /* input device voice input records from; '' = the system default. device ids
+     are per browser, so this never goes to the account */
+  micDeviceId: string;
 };
 
 /**
@@ -623,6 +644,8 @@ export type Prefs = {
 export type UserPrefs = {
   /* on mobile, bare Enter sends the composer's message (true) or inserts a newline (false); desktop always sends */
   enterToSend?: boolean | undefined;
+  /* language hint sent with voice input (ISO 639-1); '' = auto-detect */
+  transcriptionLanguage?: string | undefined;
 };
 
 /**

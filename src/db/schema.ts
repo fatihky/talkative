@@ -291,6 +291,42 @@ export const modelOverrides = pgTable(
 export type ModelOverrideRow = typeof modelOverrides.$inferSelect;
 export type NewModelOverride = typeof modelOverrides.$inferInsert;
 
+/*
+ * the user's transcription model choice (server/transcription-models.ts),
+ * deliberately apart from the chat catalog and model_overrides: a (connection,
+ * model id) pair the composer's microphone transcribes with. The app keeps one
+ * row per user, always is_default (the partial unique index backs that up).
+ * Deleting the connection drops it.
+ */
+export const transcriptionModels = pgTable(
+  'transcription_models',
+  {
+    id: integer('id').primaryKey().generatedAlwaysAsIdentity(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    connectionId: integer('connection_id')
+      .notNull()
+      .references(() => providerConnections.id, { onDelete: 'cascade' }),
+    modelId: text('model_id').notNull(),
+    isDefault: boolean('is_default').notNull().default(false),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex('transcription_models_user_conn_model_unique').on(
+      table.userId,
+      table.connectionId,
+      table.modelId,
+    ),
+    uniqueIndex('transcription_models_one_default_per_user')
+      .on(table.userId)
+      .where(sql`${table.isDefault}`),
+    index('transcription_models_connection_id_idx').on(table.connectionId),
+  ],
+);
+
+export type TranscriptionModelRow = typeof transcriptionModels.$inferSelect;
+
 /* folders nest through parent_id; a folder's system prompt is inherited by its chats */
 export const folders = pgTable(
   'folders',

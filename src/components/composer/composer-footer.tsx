@@ -5,7 +5,9 @@
  * Business logic:
  * - shows the live token estimate and ~cost of the next send, dimmed
  *   while the draft is empty.
- * - the attach button only appears on wide (≥768px) layouts.
+ * - the attach button only appears on wide (≥768px) layouts; the
+ *   microphone (VoiceButton) sits beside it on every layout and hides
+ *   itself without a transcription model.
  * - the send-key hint reflects the active Enter behaviour: desktop always
  *   sends with Enter, while mobile follows the enterToSend pref. It is
  *   replaced by "Queued on reconnect" offline and is a button: clicking it
@@ -32,6 +34,7 @@ import {
 import { Kbd } from '../../ui/primitives';
 import { ModelPicker, ParamsButton } from './model-picker';
 import { SendButton } from './send-button';
+import { VoiceButton } from './voice-button';
 
 /** one-shot toggle: stamp history turns with their timestamps on the next send */
 function TimestampToggle() {
@@ -116,6 +119,7 @@ export function ComposerFooter({
             </button>
           </Tip>
         )}
+        <VoiceButton />
       </div>
       <div className="flex items-center gap-2" id="composer-hint">
         <ModelPicker /> <ParamsButton />

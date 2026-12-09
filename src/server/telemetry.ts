@@ -15,8 +15,10 @@
  *     ├─ chat <model>                     the next step, after the tool results
  *     └─ talkative.finalize               the final message/chat writes
  *
- *   classification gets its own `chat <model>` spans, and decisions and
- *   System One requests get `decision <model>` / `systemone <model>`.
+ *   classification gets its own `chat <model>` spans, decisions and
+ *   System One requests get `decision <model>` / `systemone <model>`, and
+ *   voice input gets `transcription <model>` with the audio's format, size,
+ *   length and sample rate (talkative.audio.*) — never the audio itself.
  * - a reply runs detached from the request that started it, so its span is
  *   a new trace root linked to the request span instead of a child that
  *   outlives its parent by minutes. the once-a-second progress flushes run
@@ -384,6 +386,8 @@ type CompletionEnd = {
   responseModel?: string | undefined;
   responseId?: string | undefined;
   finishReasons?: string[] | undefined;
+  /* endpoint-specific response attributes */
+  attributes?: Attributes | undefined;
   /* assistant output, recorded only with content capture on */
   output?:
     | {
@@ -416,7 +420,7 @@ export type CompletionSpan = {
 
 /**
  * one completion round-trip. `operation` is `chat` for chat completions; other
- * endpoints (decisions, System One) pass their own name.
+ * endpoints (decisions, System One, transcription) pass their own name.
  */
 export const startCompletion = (opts: {
   conn: ProviderConnectionRow;
@@ -428,6 +432,8 @@ export const startCompletion = (opts: {
   tools?: readonly { function: { name: string } }[] | undefined;
   input?: readonly WireTurn[] | undefined;
   json?: boolean | undefined;
+  /* endpoint-specific request attributes (e.g. the audio being transcribed) */
+  attributes?: Attributes | undefined;
 }): CompletionSpan => {
   const operation = opts.operation ?? 'chat';
   const capture = contentCapture();
@@ -444,6 +450,7 @@ export const startCompletion = (opts: {
     ...(opts.tools !== undefined
       ? { 'talkative.request.tools': opts.tools.map((t) => t.function.name) }
       : {}),
+    ...opts.attributes,
   };
   const span = tracer().startSpan(`${operation} ${opts.model}`, {
     kind: SpanKind.CLIENT,
@@ -492,6 +499,7 @@ export const startCompletion = (opts: {
         ...(r.finishReasons?.length
           ? { 'gen_ai.response.finish_reasons': r.finishReasons }
           : {}),
+        ...r.attributes,
       };
       const u = r.usage;
       if (u) {

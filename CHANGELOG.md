@@ -15,6 +15,12 @@ The log starts on 2026-10-14; changes made before that are not backfilled.
 
 ### Added
 
+- Trace voice input: each transcription is a `transcription <model>` OpenTelemetry span with audio attributes (`talkative.audio.format`, `size_bytes`, `duration_s`, `sample_rate_hz`, …), language, transcript length and the provider's usage, plus the GenAI duration metric and exception event.
+- Add the microphone to the message edit box (sent and queued messages): the transcript is appended to the edited text, and saving waits until it lands.
+- Add voice input to the composer: a microphone button records, re-encodes the take as 16 kHz mono WAV, posts it as `file` to the new `POST /api/transcriptions`, and appends the transcript to the draft; it transcribes with the chosen transcription model (disabled until one is picked). Supports openai, openrouter, bifrost and ollama `/audio/transcriptions` (lm studio has none); ollama is best effort.
+- Add a "Spoken language" setting to Speech to text (account preference, auto-detect by default) that is sent with each recording as `language` (`languages[]` for openai's `gpt-transcribe`).
+- Add a "Microphone" setting to Speech to text that picks the input device voice input records from (per browser), falling back to the system default with a warning when it is unplugged.
+- Add a "Transcription model" setting under Speech to text in Providers & models, chosen separately from the chat model in the same searchable model menu as the composer, listing transcription models only. Run `pnpm db:migrate`.
 - Add a dismiss button to the model catalog and provider model-load error banners; the dismissed error stays hidden until it changes or the catalog loads cleanly.
 - Add collapsible provider groups to the model picker list; a group header toggles its models, collapsed rows are skipped by arrow keys and Enter, and a search still shows every match.
 - Add embedding models to the catalog: ollama embedding-only models and openrouter's `/api/v1/embeddings/models` are listed as `embedding` (badged in settings, kept out of the chat and decision pickers), and openai-compatible ids containing "embed" are classified the same way.

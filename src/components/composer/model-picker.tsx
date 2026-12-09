@@ -9,6 +9,8 @@
  *   (vision, tools, decision, …); opening resets the
  *   query, focuses search, and highlights the current pick; arrows move
  *   and Enter selects.
+ * - the list itself (ModelMenu: search, provider groups, keyboard) is shared
+ *   with the transcription model setting, which passes its own models.
  * - an explicit pick becomes the app-wide default for new chats
  *   (localStorage), while reopening a chat preselects the model of its
  *   latest reply on screen without touching that default.
@@ -30,7 +32,14 @@
  */
 'use client';
 
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import {
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from 'react';
 import { Link } from 'waku';
 import { ctxFmt, humanBytes } from '../../lib/format';
 import { I } from '../../lib/icons';
@@ -76,45 +85,9 @@ export function ModelPicker() {
   const open = useUIStore((s) => s.modelBarPopover) === 'model';
   const vw = useLayoutStore((s) => s.vw);
   const anchor = useRef<HTMLButtonElement | null>(null);
-  const searchRef = useRef<HTMLInputElement | null>(null);
-  const [idx, setIdx] = useState(0);
-  const [query, setQuery] = useState('');
-  /* providers whose model rows are hidden; in-memory, kept across open/close */
-  const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
-  const listId = 'mpb-model-list';
 
-  const q = query.trim().toLowerCase();
   /* only llm models can chat; embedding/decision models show in settings only */
   const chattable = items.filter(isChattable);
-  const shown = q
-    ? chattable.filter((m) => modelSearchText(m).toLowerCase().includes(q))
-    : chattable;
-  /* keyboard navigation only reaches rows that are visible; a search flattens
-     the list, so collapsed groups are ignored while a query is typed */
-  const navigable = q
-    ? shown
-    : shown.filter((m) => !collapsed.has(m.provider));
-
-  const toggleProvider = (provider: string) =>
-    setCollapsed((prev) => {
-      const next = new Set(prev);
-      if (next.has(provider)) next.delete(provider);
-      else next.add(provider);
-      return next;
-    });
-
-  useEffect(() => {
-    if (open) {
-      setQuery('');
-      setIdx(
-        Math.max(
-          0,
-          items.findIndex((m) => m.id === model?.id),
-        ),
-      );
-      searchRef.current?.focus({ preventScroll: true });
-    }
-  }, [open, items, model?.id]);
 
   const label =
     status === 'loading' || (status === 'idle' && items.length === 0)
@@ -135,7 +108,6 @@ export function ModelPicker() {
       type="button"
       role="combobox"
       aria-expanded={open}
-      aria-controls={open ? listId : undefined}
       aria-haspopup="listbox"
       aria-label="Select model"
       onClick={() => actions.openModelBarPopover('model')}
@@ -197,115 +169,216 @@ export function ModelPicker() {
           {trigger}
         </Tip>
       )}
-      <Popover
+      <ModelMenu
         open={open}
         anchor={anchor}
         onClose={(r) => actions.closeModelBarPopover(r)}
-        placement="top-start"
-        width={330}
-        z={40}
-      >
-        <div className="model-menu-search">
-          <I n="search" s={14} />
-          <input
-            ref={searchRef}
-            type="text"
-            role="combobox"
-            aria-expanded="true"
-            aria-controls={listId}
-            aria-label="Search models"
-            aria-activedescendant={
-              navigable[idx] ? `opt-${navigable[idx]?.id}` : undefined
+        models={chattable}
+        selectedId={model?.id}
+        onSelect={(id) => actions.setModel(id)}
+        status={status}
+        isSyncing={isSyncing}
+        errors={errors}
+        providerNames={providerNames}
+        errorHint="You can continue chatting with models from operational providers below."
+      />
+    </>
+  );
+}
+
+/* ── ModelMenu ─────────────────────────────────────────────────── */
+
+/**
+ * the searchable, provider-grouped model list in a popover. the trigger belongs
+ * to the caller; picking a model reports it and closes. also used by the
+ * transcription model setting, with its own list
+ */
+export function ModelMenu({
+  open,
+  anchor,
+  onClose,
+  placement = 'top-start',
+  models,
+  selectedId,
+  onSelect,
+  status,
+  isSyncing,
+  errors,
+  providerNames,
+  errorHint,
+  describe,
+}: {
+  open: boolean;
+  anchor: RefObject<HTMLElement | null>;
+  onClose: (restoreFocus: boolean) => void;
+  placement?: 'top-start' | 'bottom-start';
+  models: Model[];
+  selectedId: string | undefined;
+  onSelect: (id: string) => void;
+  status: string;
+  isSyncing: boolean;
+  errors: Record<string, string>;
+  providerNames: Record<string, string>;
+  /* shown under provider errors while other models remain usable */
+  errorHint?: string;
+  /* a row's second line; the default is the chat model's specs and pricing */
+  describe?: (m: Model) => string;
+}) {
+  const searchRef = useRef<HTMLInputElement | null>(null);
+  const [idx, setIdx] = useState(0);
+  const [query, setQuery] = useState('');
+  /* providers whose model rows are hidden; in-memory, kept across open/close */
+  const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
+  const listId = useId();
+  const hasErrors = Object.keys(errors).length > 0;
+
+  const q = query.trim().toLowerCase();
+  const shown = q
+    ? models.filter((m) => modelSearchText(m).toLowerCase().includes(q))
+    : models;
+  /* keyboard navigation only reaches rows that are visible; a search flattens
+     the list, so collapsed groups are ignored while a query is typed */
+  const navigable = q
+    ? shown
+    : shown.filter((m) => !collapsed.has(m.provider));
+
+  const toggleProvider = (provider: string) =>
+    setCollapsed((prev) => {
+      const next = new Set(prev);
+      if (next.has(provider)) next.delete(provider);
+      else next.add(provider);
+      return next;
+    });
+
+  const pick = (id: string) => {
+    onSelect(id);
+    onClose(true);
+  };
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reset on open or when the list or pick changes, not on every filter
+  useEffect(() => {
+    if (open) {
+      setQuery('');
+      setIdx(
+        Math.max(
+          0,
+          models.findIndex((m) => m.id === selectedId),
+        ),
+      );
+      searchRef.current?.focus({ preventScroll: true });
+    }
+  }, [open, models.length, selectedId]);
+
+  return (
+    <Popover
+      open={open}
+      anchor={anchor}
+      onClose={onClose}
+      placement={placement}
+      width={330}
+      z={40}
+    >
+      <div className="model-menu-search">
+        <I n="search" s={14} />
+        <input
+          ref={searchRef}
+          type="text"
+          role="combobox"
+          aria-expanded="true"
+          aria-controls={listId}
+          aria-label="Search models"
+          aria-activedescendant={
+            navigable[idx] ? `${listId}-${navigable[idx]?.id}` : undefined
+          }
+          placeholder="Search models…"
+          value={query}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setIdx(0);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'ArrowDown') {
+              e.preventDefault();
+              setIdx((i) => Math.min(navigable.length - 1, i + 1));
             }
-            placeholder="Search models…"
-            value={query}
-            onChange={(e) => {
-              setQuery(e.target.value);
-              setIdx(0);
-            }}
-            onKeyDown={(e) => {
-              if (e.key === 'ArrowDown') {
-                e.preventDefault();
-                setIdx((i) => Math.min(navigable.length - 1, i + 1));
-              }
-              if (e.key === 'ArrowUp') {
-                e.preventDefault();
-                setIdx((i) => Math.max(0, i - 1));
-              }
-              if (e.key === 'Enter') {
-                e.preventDefault();
-                const m = navigable[idx];
-                if (m) {
-                  actions.setModel(m.id);
-                  actions.closeModelBarPopover(true);
-                }
-              }
-            }}
+            if (e.key === 'ArrowUp') {
+              e.preventDefault();
+              setIdx((i) => Math.max(0, i - 1));
+            }
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              const m = navigable[idx];
+              if (m) pick(m.id);
+            }
+          }}
+        />
+        {(isSyncing || status === 'loading') && (
+          <span
+            className="mr-1 block size-3 shrink-0 animate-spin rounded-full border-2 border-[var(--accent)] border-t-transparent"
+            title="Loading models…"
           />
-          {(isSyncing || status === 'loading') && (
-            <span
-              className="mr-1 block size-3 shrink-0 animate-spin rounded-full border-2 border-[var(--accent)] border-t-transparent"
-              title="Loading models…"
-            />
+        )}
+      </div>
+      {isSyncing && models.length > 0 && (
+        <div className="flex items-center gap-1.5 border-b border-[var(--border)] bg-[var(--sunken)] px-3 py-1 text-[11px] muted">
+          <span className="block size-2.5 shrink-0 animate-spin rounded-full border-2 border-[var(--accent)] border-t-transparent" />
+          <span>Updating model catalog…</span>
+        </div>
+      )}
+      {hasErrors && (
+        <div className="m-2 flex flex-col gap-1 rounded-[6px] border border-[var(--warn)]/40 bg-[var(--sunken)] p-2 text-[11px]">
+          <div className="flex items-center gap-1 font-medium text-[var(--warn)]">
+            <I n="alert" s={12} className="shrink-0" />
+            <span>Provider issue</span>
+          </div>
+          {Object.entries(errors).map(([id, err]) => {
+            const pName = providerNames[id] ?? `Provider #${id}`;
+            const isTimeout =
+              err.toLowerCase().includes('time') ||
+              err.toLowerCase().includes('timeout');
+            return (
+              <div
+                key={id}
+                className="truncate text-[10px] muted"
+                title={`${pName}: ${err}`}
+              >
+                <strong className="text-[var(--text)]">{pName}:</strong>{' '}
+                {isTimeout ? 'Timed out / unresponsive' : err}
+              </div>
+            );
+          })}
+          {errorHint && models.length > 0 && (
+            <div className="mt-0.5 text-[10px] text-[var(--text-3)]">
+              {errorHint}
+            </div>
           )}
         </div>
-        {isSyncing && chattable.length > 0 && (
-          <div className="flex items-center gap-1.5 border-b border-[var(--border)] bg-[var(--sunken)] px-3 py-1 text-[11px] muted">
-            <span className="block size-2.5 shrink-0 animate-spin rounded-full border-2 border-[var(--accent)] border-t-transparent" />
-            <span>Updating model catalog…</span>
-          </div>
-        )}
-        {hasErrors && (
-          <div className="m-2 flex flex-col gap-1 rounded-[6px] border border-[var(--warn)]/40 bg-[var(--sunken)] p-2 text-[11px]">
-            <div className="flex items-center gap-1 font-medium text-[var(--warn)]">
-              <I n="alert" s={12} className="shrink-0" />
-              <span>Provider issue</span>
-            </div>
-            {Object.entries(errors).map(([id, err]) => {
-              const pName = providerNames[id] ?? `Provider #${id}`;
-              const isTimeout =
-                err.toLowerCase().includes('time') ||
-                err.toLowerCase().includes('timeout');
-              return (
-                <div
-                  key={id}
-                  className="truncate text-[10px] muted"
-                  title={`${pName}: ${err}`}
-                >
-                  <strong className="text-[var(--text)]">{pName}:</strong>{' '}
-                  {isTimeout ? 'Timed out / unresponsive' : err}
-                </div>
-              );
-            })}
-            {chattable.length > 0 && (
-              <div className="mt-0.5 text-[10px] text-[var(--text-3)]">
-                You can continue chatting with models from operational providers below.
-              </div>
-            )}
-          </div>
-        )}
-        <div
-          id={listId}
-          role="listbox"
-          aria-label="Models"
-          className="model-menu-scroll"
-        >
-          <ModelList
-            shown={shown}
-            idx={idx}
-            query={q}
-            chattableCount={chattable.length}
-            status={status}
-            isSyncing={isSyncing}
-            errors={errors}
-            providerNames={providerNames}
-            collapsed={collapsed}
-            onToggleProvider={toggleProvider}
-            setIdx={setIdx}
-          />
-        </div>
-      </Popover>
-    </>
+      )}
+      <div
+        id={listId}
+        role="listbox"
+        aria-label="Models"
+        className="model-menu-scroll"
+      >
+        <ModelList
+          shown={shown}
+          idx={idx}
+          query={q}
+          totalCount={models.length}
+          status={status}
+          isSyncing={isSyncing}
+          errors={errors}
+          providerNames={providerNames}
+          collapsed={collapsed}
+          onToggleProvider={toggleProvider}
+          setIdx={setIdx}
+          listId={listId}
+          selectedId={selectedId}
+          describe={describe}
+          onPick={pick}
+        />
+      </div>
+    </Popover>
   );
 }
 
@@ -314,7 +387,7 @@ function ModelList({
   shown,
   idx,
   query,
-  chattableCount,
+  totalCount,
   status,
   isSyncing,
   errors,
@@ -322,11 +395,15 @@ function ModelList({
   collapsed,
   onToggleProvider,
   setIdx,
+  listId,
+  selectedId,
+  describe,
+  onPick,
 }: {
   shown: Model[];
   idx: number;
   query: string;
-  chattableCount: number;
+  totalCount: number;
   status: string;
   isSyncing: boolean;
   errors: Record<string, string>;
@@ -334,11 +411,15 @@ function ModelList({
   collapsed: Set<string>;
   onToggleProvider: (provider: string) => void;
   setIdx: (i: number) => void;
+  listId: string;
+  selectedId: string | undefined;
+  describe: ((m: Model) => string) | undefined;
+  onPick: (id: string) => void;
 }) {
   if (shown.length === 0) {
     /* 'idle' is the pre-boot state: the catalog is on its way, not absent */
     const loading = status === 'idle' || status === 'loading' || isSyncing;
-    if (loading && chattableCount === 0) {
+    if (loading && totalCount === 0) {
       return (
         <div className="flex flex-col items-center justify-center gap-2 py-6 text-[12px] muted">
           <span className="block size-4 shrink-0 animate-spin rounded-full border-2 border-[var(--accent)] border-t-transparent" />
@@ -348,7 +429,7 @@ function ModelList({
     }
     return (
       <div className="px-3 py-4 text-[12px] muted">
-        {chattableCount === 0 ? 'No models loaded.' : 'No matching models.'}
+        {totalCount === 0 ? 'No models loaded.' : 'No matching models.'}
       </div>
     );
   }
@@ -433,8 +514,12 @@ function ModelList({
                   <ModelOption
                     key={m.id}
                     m={m}
+                    domId={`${listId}-${m.id}`}
+                    selected={m.id === selectedId}
+                    detail={describe?.(m)}
                     active={i === idx}
                     onHover={() => setIdx(i)}
+                    onPick={() => onPick(m.id)}
                   />
                 );
               })}
@@ -468,27 +553,31 @@ function ModelList({
 
 function ModelOption({
   m,
+  domId,
+  selected: sel,
+  detail,
   active,
   onHover,
+  onPick,
 }: {
   m: Model;
+  domId: string;
+  selected: boolean;
+  detail: string | undefined;
   active: boolean;
   onHover: () => void;
+  onPick: () => void;
 }) {
-  const sel = useDraftStore((s) => s.modelId === m.id);
   const unavailable = m.status !== 'ok';
   return (
     // biome-ignore lint/a11y/useFocusableInteractive: focus stays on the search input (aria-activedescendant)
     // biome-ignore lint/a11y/useKeyWithClickEvents: keyboard selection is handled by the search input
     <div
-      id={`opt-${m.id}`}
+      id={domId}
       role="option"
       aria-selected={sel}
       onMouseEnter={onHover}
-      onClick={() => {
-        actions.setModel(m.id);
-        actions.closeModelBarPopover(true);
-      }}
+      onClick={onPick}
       className={`model-menu-item ${sel ? 'on' : ''} ${unavailable ? 'off' : ''} ${
         active ? 'bg-[var(--fg-soft)]' : ''
       }`}
@@ -509,16 +598,20 @@ function ModelOption({
           )}
         </span>
         <span className="mm-provider">
-          {m.provider}
-          {m.params ? ` · ${m.params}` : ''}
-          {m.meta?.quantization ? ` · ${m.meta.quantization}` : ''}
-          {m.meta?.sizeBytes !== undefined
-            ? ` · ${humanBytes(m.meta.sizeBytes)}`
-            : ''}
-          {m.context.window != null ? ` · ${ctxFmt(m.context.window)} ctx` : ''}
-          {/* local runtimes are free; pricing reads $0/$0 there */}
-          {m.meta?.sizeBytes === undefined &&
-            ` · $${m.pricing.input}/${m.pricing.output} per M`}
+          {detail ?? (
+            <>
+              {m.provider}
+              {m.params ? ` · ${m.params}` : ''}
+              {m.meta?.quantization ? ` · ${m.meta.quantization}` : ''}
+              {m.meta?.sizeBytes !== undefined
+                ? ` · ${humanBytes(m.meta.sizeBytes)}`
+                : ''}
+              {m.context.window != null ? ` · ${ctxFmt(m.context.window)} ctx` : ''}
+              {/* local runtimes are free; pricing reads $0/$0 there */}
+              {m.meta?.sizeBytes === undefined &&
+                ` · $${m.pricing.input}/${m.pricing.output} per M`}
+            </>
+          )}
         </span>
       </span>
       <span className="mm-caps" aria-hidden="true">

@@ -12,6 +12,9 @@
  * - `enterToSend` decides whether a bare Enter on mobile sends the message
  *   or inserts a newline (desktop always sends; Shift+Enter always breaks,
  *   ⌘/Ctrl+Enter always sends).
+ * - `transcriptionLanguage` is the ISO 639-1 hint the composer's microphone
+ *   sends with a recording; '' is a real value ("auto-detect"), so
+ *   choosing Auto overrides an earlier language.
  * - parseUserPrefs validates field by field and throws ValidationError on
  *   anything it doesn't recognize, so a typo'd key can't be stored.
  * - saveUserPrefs merges the patch into the stored row and returns the
@@ -27,11 +30,17 @@ import { ValidationError } from './errors';
 /* one app_settings row per user, keyed by id */
 const userPrefsKey = (userId: string) => `user:${userId}`;
 
+/* '' (auto-detect) or a two-letter code */
+const isLanguage = (v: unknown): v is string =>
+  typeof v === 'string' && /^([a-z]{2})?$/.test(v);
+
 /* merged over an empty object, so an unset key stays absent */
 const parseStored = (value: unknown): UserPrefs => {
   const v = (value ?? {}) as Record<string, unknown>;
   const out: UserPrefs = {};
   if (typeof v.enterToSend === 'boolean') out.enterToSend = v.enterToSend;
+  if (isLanguage(v.transcriptionLanguage))
+    out.transcriptionLanguage = v.transcriptionLanguage;
   return out;
 };
 
@@ -68,8 +77,18 @@ export const parseUserPrefs = (body: unknown): UserPrefs => {
       throw new ValidationError('enterToSend must be a boolean');
     patch.enterToSend = b.enterToSend;
   }
+  if (b.transcriptionLanguage !== undefined) {
+    if (!isLanguage(b.transcriptionLanguage))
+      throw new ValidationError(
+        "transcriptionLanguage must be a two-letter code or ''",
+      );
+    patch.transcriptionLanguage = b.transcriptionLanguage;
+  }
   const unknown = Object.keys(b).filter(
-    (k) => k !== 'enterToSend' && b[k] !== undefined,
+    (k) =>
+      k !== 'enterToSend' &&
+      k !== 'transcriptionLanguage' &&
+      b[k] !== undefined,
   );
   if (unknown.length > 0)
     throw new ValidationError(`unknown preference: ${unknown.join(', ')}`);

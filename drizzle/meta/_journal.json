@@ -225,6 +225,13 @@
       "when": 1794320287089,
       "tag": "0031_add_memory_revisions",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1796460123923,
+      "tag": "0032_add_transcription_models",
+      "breakpoints": true
     }
   ]
 }
