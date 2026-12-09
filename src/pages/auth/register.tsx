@@ -14,14 +14,15 @@
  * - a signed-in visitor is redirected to / first; signed-out visitors get
  *   the bare auth layout.
  */
-import { unstable_redirect } from 'waku/router/server';
+import { requestRedirect } from 'waku/router/server';
 import { getSession } from '../../server/auth';
 import { getSiteSettings, isFirstUser } from '../../server/settings';
 import { RegisterForm } from './register-form';
 
 export default async function RegisterPage() {
   if (await getSession()) {
-    throw unstable_redirect('/');
+    requestRedirect('/');
+    return null;
   }
   const [settings, first] = await Promise.all([
     getSiteSettings(),
@@ -29,7 +30,8 @@ export default async function RegisterPage() {
   ]);
   /* the first user may always register; afterwards sign-up obeys the setting */
   if (!first && !settings.registrationEnabled) {
-    throw unstable_redirect('/auth/login');
+    requestRedirect('/auth/login');
+    return null;
   }
 
   return (

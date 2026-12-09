@@ -10,14 +10,15 @@
  * - a signed-in visitor is redirected to / before anything renders, so the
  *   form never shows up inside the app chrome.
  */
-import { unstable_redirect } from 'waku/router/server';
+import { requestRedirect } from 'waku/router/server';
 import { getSession } from '../../server/auth';
 import { getSiteSettings, isFirstUser } from '../../server/settings';
 import { LoginForm } from './login-form';
 
 export default async function LoginPage() {
   if (await getSession()) {
-    throw unstable_redirect('/');
+    requestRedirect('/');
+    return null;
   }
   const [settings, first] = await Promise.all([
     getSiteSettings(),

@@ -9,14 +9,15 @@
  *   purpose.
  * - Passes children through untouched and keeps no client state.
  */
-import { unstable_redirect } from 'waku/router/server';
+import { requestRedirect } from 'waku/router/server';
 import { getSession } from '../server/auth';
 
 export async function AuthGuard({ children }: { children: React.ReactNode }) {
   const session = await getSession();
 
   if (!session) {
-    throw unstable_redirect('/auth/login');
+    requestRedirect('/auth/login');
+    return null;
   }
 
   return <>{children}</>;
