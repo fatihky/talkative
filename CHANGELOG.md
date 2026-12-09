@@ -9,6 +9,10 @@ The log starts on 2026-10-14; changes made before that are not backfilled.
 
 ## [Unreleased]
 
+### Added
+
+- Add a Test microphone button to Settings → Speech to text that records, plays the take back and shows the transcript from the selected transcription model.
+
 ### Removed
 
 - Remove unused exports, three unused UI primitives (`badge-dot`, `pill`, `sec-label`), and unused `nanoid`, `lucide-react` and `@opentelemetry/instrumentation` dependencies, and add `knip` (`pnpm knip`) and `pnpm typecheck`.

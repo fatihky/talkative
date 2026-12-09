@@ -26,7 +26,8 @@
  *   draft untouched.
  * - a host with its own text (the edit box) passes `onText` and gets the
  *   transcript instead of the composer draft; `onBusyChange` lets it hold
- *   back saving until the transcript has landed.
+ *   back saving until the transcript has landed. `onAudio` hands over the
+ *   recorded WAV too (the settings test plays it back).
  * - only one button records at a time; another click elsewhere is refused
  *   with a toast.
  * - leaving mid-recording (or while the permission prompt is open) discards
@@ -75,7 +76,10 @@ let micOwner: object | null = null;
 export function VoiceButton({
   onText,
   onBusyChange,
+  onAudio,
 }: {
+  /* the recorded WAV, handed over as soon as the take is encoded (before transcription) */
+  onAudio?: (file: File) => void;
   /* where the transcript goes; without it, the composer's draft */
   onText?: (text: string) => void;
   /* true from the moment recording starts until the transcript has landed */
@@ -124,6 +128,7 @@ export function VoiceButton({
     setPhase('transcribing');
     try {
       const file = await active.stop().finally(release);
+      onAudio?.(file);
       /* read at send time, so a change made while recording still applies */
       const language = usePrefsStore.getState().transcriptionLanguage;
       const text = (await transcribe(file, { language })).trim();

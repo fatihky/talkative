@@ -16,6 +16,9 @@
  * - "Microphone" picks the input device for this browser. Device names are
  *   only readable after microphone access, so until then a button asks for
  *   it; the list follows devices being plugged in or out.
+ * - "Test" is a microphone button (VoiceButton) whose transcript is shown
+ *   right there, with the recording to play back, so the selected model,
+ *   language and microphone can be tried without touching a draft.
  */
 'use client';
 
@@ -35,6 +38,7 @@ import type {
   TranscriptionSelection,
 } from '../types';
 import { ModelMenu } from './composer/model-picker';
+import { VoiceButton } from './composer/voice-button';
 
 /* ISO 639-1 codes offered as the spoken language; names come from the browser */
 const LANGUAGES = (
@@ -245,6 +249,51 @@ function TranscriptionModelPicker() {
   );
 }
 
+/* records a take with the selected model, language and microphone and shows the
+   transcript here instead of the composer draft */
+function TranscriptionTest() {
+  const selected = useTranscriptionModelsStore((s) => s.selected);
+  const [text, setText] = useState<string | null>(null);
+  const [audioUrl, setAudioUrl] = useState<string | null>(null);
+
+  /* the object URL lives as long as the take is shown */
+  useEffect(
+    () => () => {
+      if (audioUrl) URL.revokeObjectURL(audioUrl);
+    },
+    [audioUrl],
+  );
+
+  return (
+    <div className="text-[12px]">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="muted shrink-0">Test</span>
+        <VoiceButton
+          onText={setText}
+          onAudio={(file) => {
+            setText(null);
+            setAudioUrl(URL.createObjectURL(file));
+          }}
+        />
+        <span className="muted text-[11px]">
+          {selected
+            ? `Record a few words to try ${selected.modelId}`
+            : 'Pick a transcription model first'}
+        </span>
+      </div>
+      {audioUrl && (
+        // biome-ignore lint/a11y/useMediaCaption: a microphone test take, its transcript is shown below
+        <audio controls src={audioUrl} className="mt-1 h-8 w-full max-w-[22rem]" />
+      )}
+      {text !== null && (
+        <div className="mt-1 whitespace-pre-wrap rounded-[6px] border border-[var(--border)] bg-[var(--sunken)] px-2 py-1">
+          {text}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function TranscriptionSettings() {
   const language = usePrefsStore((s) => s.transcriptionLanguage);
 
@@ -276,6 +325,8 @@ export function TranscriptionSettings() {
       </label>
 
       <MicrophoneSelect />
+
+      <TranscriptionTest />
     </section>
   );
 }
