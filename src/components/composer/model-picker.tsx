@@ -3,6 +3,9 @@
  * the composer footer.
  *
  * Business logic:
+ * - the trigger is always shown: with no usable pick it reads "Select model"
+ *   (or "Models unavailable" when the catalog failed), and the menu shows the
+ *   load error with a Retry.
  * - only llm models are chattable; embedding/decision models stay in
  *   settings and never appear here.
  * - search matches short name, id, provider and capability keywords
@@ -54,6 +57,7 @@ import {
   useSelectedModel,
   useUIStore,
 } from '../../stores';
+import { modelsActions } from '../../stores/models';
 import type { Model, ParamScope, ThinkingLevel } from '../../types';
 import { Kbd, SegmentedControl, Skeleton } from '../../ui/primitives';
 
@@ -82,6 +86,7 @@ export function ModelPicker() {
   const errors = useModelsStore((s) => s.errors);
   const providerNames = useModelsStore((s) => s.providerNames);
   const items = useModelsStore((s) => s.items);
+  const loadError = useModelsStore((s) => s.error);
   const open = useUIStore((s) => s.modelBarPopover) === 'model';
   const vw = useLayoutStore((s) => s.vw);
   const anchor = useRef<HTMLButtonElement | null>(null);
@@ -89,6 +94,8 @@ export function ModelPicker() {
   /* only llm models can chat; embedding/decision models show in settings only */
   const chattable = items.filter(isChattable);
 
+  /* the trigger always renders: with no usable pick (catalog failed, the chat's
+     model is gone, or no default yet) it says so, so a model can still be chosen */
   const label =
     status === 'loading' || (status === 'idle' && items.length === 0)
       ? null
@@ -96,7 +103,9 @@ export function ModelPicker() {
         ? vw < 768
           ? `${model.shortName.slice(0, 8)}…`
           : model.shortName
-        : '—';
+        : status === 'error' && chattable.length === 0
+          ? 'Models unavailable'
+          : 'Select model';
 
   const provider = model ? model.provider : null;
   const hasErrors = Object.keys(errors).length > 0;
@@ -147,28 +156,24 @@ export function ModelPicker() {
     </button>
   );
 
-  /* a chat whose thread hasn't named its model yet (see draftActions.clearChatModel)
-     shows nothing to pick — never the new-chat default it hasn't used */
-  const waitingForChat = model === null && status === 'ready';
-
   return (
     <>
-      {!waitingForChat && (
-        <Tip
-          label={
-            model
-              ? `${model.id} · ${model.provider}${
-                  model.meta?.sizeBytes !== undefined
-                    ? ` · ${humanBytes(model.meta.sizeBytes)}`
-                    : ''
-                }`
-              : 'Model'
-          }
-          side="top"
-        >
-          {trigger}
-        </Tip>
-      )}
+      <Tip
+        label={
+          model
+            ? `${model.id} · ${model.provider}${
+                model.meta?.sizeBytes !== undefined
+                  ? ` · ${humanBytes(model.meta.sizeBytes)}`
+                  : ''
+              }`
+            : status === 'error'
+              ? 'Model catalog failed to load — open to see provider errors'
+              : 'Select a model'
+        }
+        side="top"
+      >
+        {trigger}
+      </Tip>
       <ModelMenu
         open={open}
         anchor={anchor}
@@ -181,6 +186,8 @@ export function ModelPicker() {
         errors={errors}
         providerNames={providerNames}
         errorHint="You can continue chatting with models from operational providers below."
+        loadError={loadError}
+        onRetry={() => modelsActions.retryCatalog()}
       />
     </>
   );
@@ -207,6 +214,8 @@ export function ModelMenu({
   providerNames,
   errorHint,
   describe,
+  loadError,
+  onRetry,
 }: {
   open: boolean;
   anchor: RefObject<HTMLElement | null>;
@@ -223,6 +232,9 @@ export function ModelMenu({
   errorHint?: string;
   /* a row's second line; the default is the chat model's specs and pricing */
   describe?: (m: Model) => string;
+  /* the whole catalog failed to load; shown with a retry */
+  loadError?: string | undefined;
+  onRetry?: () => void;
 }) {
   const searchRef = useRef<HTMLInputElement | null>(null);
   const [idx, setIdx] = useState(0);
@@ -323,6 +335,28 @@ export function ModelMenu({
         <div className="flex items-center gap-1.5 border-b border-[var(--border)] bg-[var(--sunken)] px-3 py-1 text-[11px] muted">
           <span className="block size-2.5 shrink-0 animate-spin rounded-full border-2 border-[var(--accent)] border-t-transparent" />
           <span>Updating model catalog…</span>
+        </div>
+      )}
+      {status === 'error' && (
+        <div className="m-2 flex items-start gap-2 rounded-[6px] border border-[var(--danger)]/40 bg-[var(--sunken)] p-2 text-[11px]">
+          <I n="alert" s={12} className="mt-0.5 shrink-0 text-[var(--danger)]" />
+          <div className="min-w-0 flex-1">
+            <div className="font-medium text-[var(--danger)]">
+              Couldn’t load models
+            </div>
+            {loadError && (
+              <div className="break-words text-[10px] muted">{loadError}</div>
+            )}
+          </div>
+          {onRetry && (
+            <button
+              type="button"
+              className="ctl h-6 shrink-0 px-2 text-[11px]"
+              onClick={onRetry}
+            >
+              Retry
+            </button>
+          )}
         </div>
       )}
       {hasErrors && (
