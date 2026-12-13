@@ -23,9 +23,9 @@
  * - the model sees numbered title/url/snippet blocks ('no results' when
  *   empty); the untouched upstream response is returned as `raw` so the ui
  *   can show it exactly as it came.
- * - scrape.do hands back google's own redirects (/goto?url=…) in `link` for
- *   results whose destination the page doesn't carry; it's asked for
- *   resolveGoto=true and any redirect left over is unwrapped locally.
+ * - scrape.do's light google search (/plugin/google/search/light) can still
+ *   hand back google's own redirects (/goto?url=…) for results whose
+ *   destination the page doesn't carry; they're unwrapped locally.
  * - one of the two throttled tools: calls run under the concurrency
  *   semaphore, per user for an own key or per provider for a shared env
  *   key, when the user has the preference set.
@@ -249,28 +249,33 @@ const BACKENDS: Record<string, Backend> = {
   /* same key as the http_fetch backend */
   'scrape.do': {
     async search(provider, q, n, key, signal) {
-      /* no result count param; a page holds ~10 organic results, so slice.
-         resolveGoto swaps the google.com/goto redirects google leaves in
-         `link` (ai overview references, image-led cards) for the destination
-         url at no extra credit — it only costs response time */
-      const qs = new URLSearchParams({ token: key, q, resolveGoto: 'true' });
+      /* the light endpoint returns the top 10 google web results as compact
+         json (10 credits per request); no count param, so slice. google's
+         snippet (`content`) is the query-relevant blurb; the page's own
+         summary (`description`) stands in when google gave none */
+      const qs = new URLSearchParams({ token: key, q });
       const { json, raw } = await call(
         provider,
-        `https://api.scrape.do/plugin/google/search?${qs}`,
+        `https://api.scrape.do/plugin/google/search/light?${qs}`,
         {},
         signal,
         /* it scrapes google live and retries blocks upstream, so it's slower */
         60_000,
       );
       const data = json as {
-        organic_results?: { title?: string; link?: string; snippet?: string }[];
+        results?: {
+          title?: string;
+          url?: string;
+          content?: string;
+          description?: string;
+        }[];
       };
       return {
         raw,
-        hits: (data.organic_results ?? []).slice(0, n).map((r) => ({
+        hits: (data.results ?? []).slice(0, n).map((r) => ({
           title: r.title ?? '',
-          url: unwrapGoogleRedirect(r.link ?? ''),
-          snippet: r.snippet ?? '',
+          url: unwrapGoogleRedirect(r.url ?? ''),
+          snippet: r.content || r.description || '',
         })),
       };
     },

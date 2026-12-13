@@ -9,6 +9,10 @@ The log starts on 2026-10-14; changes made before that are not backfilled.
 
 ## [Unreleased]
 
+### Changed
+
+- Switch the scrape.do web_search backend to the light Google search endpoint (`/plugin/google/search/light`), which returns the top 10 results at 10 credits per request.
+
 ### Added
 
 - Add a Test microphone button to Settings → Speech to text that records, plays the take back and shows the transcript from the selected transcription model.
