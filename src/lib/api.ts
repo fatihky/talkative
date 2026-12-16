@@ -49,6 +49,7 @@ import type {
   Folder,
   Memory,
   Message,
+  MessageUsageDetails,
   MessageStatus,
   Model,
   ModelCapabilities,
@@ -746,6 +747,7 @@ export type StreamEnd = {
     reasoningTokens?: number | undefined;
     costUsd?: number | undefined;
   };
+  usageDetails?: MessageUsageDetails | undefined;
   latencyMs?: number;
   refusal?: string | undefined;
   annotations?: UrlCitation[] | undefined;

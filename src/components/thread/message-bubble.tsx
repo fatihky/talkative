@@ -57,7 +57,7 @@ const STATUS_LABEL: Partial<Record<Msg['status'], string>> = {
 
 /* build a detailed tooltip label from usage + latency */
 export const statsTooltip = (
-  m: Pick<Msg, 'usage' | 'latencyMs'>,
+  m: Pick<Msg, 'usage' | 'usageDetails' | 'latencyMs'>,
 ): string | null => {
   if (!m.usage) return null;
   const u = m.usage;
@@ -69,6 +69,14 @@ export const statsTooltip = (
     lines.push(`· Reasoning: ${u.reasoningTokens.toLocaleString()}`);
   lines.push(`Total: ${u.totalTokens.toLocaleString()}`);
   if (u.costUsd != null) lines.push(`Cost: ${$fmt(u.costUsd)}`);
+  const t = m.usageDetails?.timing;
+  if (t?.ttftMs != null)
+    lines.push(`First token: ${(t.ttftMs / 1000).toFixed(1)}s`);
+  /* a handful of tokens is mostly network jitter */
+  if (t?.generationMs && t.outputTokens && t.outputTokens >= 20)
+    lines.push(
+      `Speed: ${((t.outputTokens * 1000) / t.generationMs).toFixed(1)} tok/s`,
+    );
   if (m.latencyMs != null && m.latencyMs > 0)
     lines.push(`Latency: ${(m.latencyMs / 1000).toFixed(1)}s`);
   return lines.join('\n');

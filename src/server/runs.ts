@@ -53,6 +53,10 @@
  *   surfaces as "<provider> stopped responding", distinct from a
  *   user stop; a reasoning block is closed with its elapsed time by
  *   any other event or by the end of the run.
+ * - usage and its details are summed over every round-trip of the
+ *   loop. speed is timed per step from first to last streamed token,
+ *   so tool execution and time to first token don't count; steps
+ *   shorter than MIN_SAMPLE_MS (a buffered answer) are skipped.
  * - finalize persists the row (text, calls, thoughts, refusal,
  *   citations, usage, routing, status) before `done` is emitted, so
  *   a reload right after sees the final state; the chat's costUsd
@@ -98,6 +102,8 @@ import {
 import { type ActiveTool, invokeTool, toolSpec } from './tools';
 
 const FLUSH_MS = 1000;
+/* a step streamed faster than this arrived buffered and says nothing about speed */
+const MIN_SAMPLE_MS = 250;
 /* finished runs linger briefly so late subscribers are served from memory */
 const KEEP_MS = 60_000;
 /* an upstream that goes quiet this long between chunks is treated as dead */
@@ -446,6 +452,17 @@ const settleCalls = (calls: ToolCall[], why: string): ToolCall[] =>
       ? { ...c, status: 'error', result: `error: ${why}` }
       : c,
   );
+
+/* adds one step's token and cost counts onto the reply's, nested breakdowns included */
+const addCounts = <T extends object>(total: T | undefined, step: T): T => {
+  const out: Record<string, unknown> = { ...total };
+  for (const [key, value] of Object.entries(step))
+    out[key] =
+      typeof value === 'number'
+        ? ((out[key] as number | undefined) ?? 0) + value
+        : addCounts(out[key] as object | undefined, value as object);
+  return out as T;
+};
 
 /* cached on globalThis so dev-server HMR doesn't orphan in-flight runs */
 const g = globalThis as typeof globalThis & { __runs?: Map<string, Run> };
@@ -799,19 +816,39 @@ async function* generate(
   for (let step = first; ; step++) {
     const offer = step < MAX_STEPS - 1 ? specs : [];
     run.steps++;
-    const { text, calls, usage, usageDetails, routing, refusal, annotations } =
-      yield* chatCompletions(
-        conn,
-        remoteId,
-        effort,
-        turns,
-        offer,
-        step,
-        signal,
-      );
-    if (usage) run.usage = usage;
+    const {
+      text,
+      calls,
+      usage,
+      usageDetails,
+      ttftMs,
+      sample,
+      routing,
+      refusal,
+      annotations,
+    } = yield* chatCompletions(
+      conn,
+      remoteId,
+      effort,
+      turns,
+      offer,
+      step,
+      signal,
+    );
+    if (usage) run.usage = addCounts(run.usage, usage);
     run.trace.addUsage(usage);
-    if (usageDetails) run.usageDetails = usageDetails;
+    if (usageDetails)
+      run.usageDetails = addCounts(run.usageDetails, usageDetails);
+    /* only the first round-trip's wait is the reply's time to first token */
+    const timing = {
+      ...(step === first && ttftMs !== undefined ? { ttftMs } : {}),
+      ...(sample ? addCounts(run.usageDetails?.timing, sample) : {}),
+    };
+    if (Object.keys(timing).length > 0)
+      run.usageDetails = {
+        ...run.usageDetails,
+        timing: { ...run.usageDetails?.timing, ...timing },
+      };
     if (routing) run.routing = routing;
     if (refusal) run.refusal = refusal;
     for (const a of annotations ?? [])
@@ -1137,6 +1174,8 @@ async function* chatCompletions(
     calls: WireCall[];
     usage?: MessageUsage;
     usageDetails?: MessageUsageDetails;
+    ttftMs?: number;
+    sample?: { generationMs: number; outputTokens: number };
     routing?: MessageRouting;
     refusal?: string;
     annotations?: UrlCitation[];
@@ -1167,6 +1206,7 @@ async function* chatCompletions(
       ...(tools.length > 0 ? { tools } : {}),
       ...(reasoningEffort(conn, effort) ?? {}),
     });
+    const sentAt = performance.now();
     const res = await span.within(() =>
       fetch(`${conn.baseUrl}${COMPLETIONS_PATH[conn.compatibility]}`, {
         method: 'POST',
@@ -1216,6 +1256,9 @@ async function* chatCompletions(
     /* a refusal replaces the answer; web-search citations arrive whole in the final chunk */
     let refusal = '';
     const annotations: UrlCitation[] = [];
+    /* when the first and latest generated tokens arrived */
+    let firstAt: number | undefined;
+    let lastAt = 0;
     const result = () => {
       const calls = partial
         .filter((c) => c.name)
@@ -1236,9 +1279,21 @@ async function* chatCompletions(
         },
         output: { text: text || refusal, reasoning: reasoningText, calls },
       });
+      const generationMs = Math.round(lastAt - (firstAt ?? lastAt));
+      /* reasoning that was billed but never streamed happened before the clock started */
+      const outputTokens = usage
+        ? usage.completionTokens -
+          (reasoningText ? 0 : (usage.reasoningTokens ?? 0))
+        : 0;
       return {
         text,
         calls,
+        ...(firstAt !== undefined
+          ? { ttftMs: Math.round(firstAt - sentAt) }
+          : {}),
+        ...(generationMs >= MIN_SAMPLE_MS && outputTokens > 0
+          ? { sample: { generationMs, outputTokens } }
+          : {}),
         ...(usage ? { usage } : {}),
         ...(usageDetails ? { usageDetails } : {}),
         ...(routing ? { routing } : {}),
@@ -1468,6 +1523,15 @@ async function* chatCompletions(
         const delta = json.choices?.[0]?.delta;
         /* openrouter and ollama call it `reasoning`; lm studio, deepseek and vllm `reasoning_content` */
         const thought = delta?.reasoning || delta?.reasoning_content;
+        if (
+          thought ||
+          delta?.content ||
+          delta?.refusal ||
+          delta?.tool_calls?.length
+        ) {
+          lastAt = performance.now();
+          firstAt ??= lastAt;
+        }
         if (thought) {
           reasoningText += thought;
           yield { type: 'reasoning', step, text: thought };

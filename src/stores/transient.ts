@@ -78,6 +78,7 @@ const finishStream = (msgId: string, end: StreamEnd) => {
     status: end.status,
     ...(end.error ? { error: end.error } : {}),
     ...(end.usage ? { usage: end.usage } : {}),
+    ...(end.usageDetails ? { usageDetails: end.usageDetails } : {}),
   });
   set({ streaming: false });
   if (end.status === 'error')

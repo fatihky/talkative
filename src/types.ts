@@ -509,6 +509,17 @@ export type MessageUsageDetails = {
         total?: number | undefined;
       }
     | undefined;
+  /* measured by the server while the reply streams, not reported upstream */
+  timing?:
+    | {
+        /* request sent → first streamed token of the first step */
+        ttftMs?: number | undefined;
+        /* first → last streamed token, summed over the measurable steps */
+        generationMs?: number | undefined;
+        /* output tokens generated within generationMs; unstreamed reasoning is left out */
+        outputTokens?: number | undefined;
+      }
+    | undefined;
 };
 
 /* upstream routing/identity fields surfaced per assistant message where available */

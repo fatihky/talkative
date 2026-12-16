@@ -9,12 +9,17 @@ The log starts on 2026-10-14; changes made before that are not backfilled.
 
 ## [Unreleased]
 
+### Fixed
+
+- Count tokens and cost from every tool step of a reply, not only the last one, in its stats and the chat's total.
+
 ### Changed
 
 - Switch the scrape.do web_search backend to the light Google search endpoint (`/plugin/google/search/light`), which returns the top 10 results at 10 credits per request.
 
 ### Added
 
+- Show time to first token and generation speed (tok/s) in a reply's stats tooltip.
 - Add a Test microphone button to Settings → Speech to text that records, plays the take back and shows the transcript from the selected transcription model.
 
 ### Removed

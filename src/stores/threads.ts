@@ -307,6 +307,7 @@ const finishStream = (chatId: string, msgId: string, end: StreamEnd) => {
     status: end.status,
     ...(end.error ? { error: end.error } : {}),
     ...(end.usage ? { usage: end.usage } : {}),
+    ...(end.usageDetails ? { usageDetails: end.usageDetails } : {}),
     ...(end.latencyMs != null ? { latencyMs: end.latencyMs } : {}),
     ...(end.refusal ? { refusal: end.refusal } : {}),
     ...(end.annotations ? { annotations: end.annotations } : {}),
