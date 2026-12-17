@@ -1,5 +1,7 @@
 /* drag payload; kept in list state too because HTML5 dragover can't read dataTransfer */
 export type Drag = { kind: 'chat' | 'folder'; id: string };
+/* a drop beside a chat row in its own section: before that row, or after it when `after` */
+export type Slot = { id: string; after: boolean };
 export const DRAG_MIME = 'application/x-talkative';
 
 /* pointer-based drag (touch and pen, where HTML5 drag & drop never fires) */

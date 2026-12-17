@@ -361,6 +361,12 @@ export const chatsApi = {
     }),
   remove: (id: string) =>
     request<void>(`/api/chats/${id}`, { method: 'DELETE' }),
+  /* sets the manual order of one container (pinned section or folder), top to bottom */
+  reorder: (ids: string[]) =>
+    request<void>('/api/chats', {
+      method: 'PUT',
+      body: JSON.stringify({ ids }),
+    }),
   /* copies the branch ending at `uptoId` into a new chat titled "copy of <old title>" */
   fork: (id: string, uptoId: string) =>
     request<ChatDetail>(`/api/chats/${id}/fork`, {

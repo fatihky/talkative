@@ -68,6 +68,7 @@ export function ChatRow({
   return (
     <Draggable
       drag={{ kind: 'chat', id: chat.id }}
+      data-sort-id={chat.id}
       className={`group relative flex h-10 w-full items-center gap-2 border-l-2 pr-1 text-left ${
         active
           ? 'border-l-[var(--accent)] bg-[var(--accent-weak)]'

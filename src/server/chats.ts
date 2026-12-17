@@ -38,7 +38,7 @@
  *   (schema.ts), so both chats keep pointing at the same attachment rows
  *   and pruning one leaves the other's files alone.
  */
-import { and, eq } from 'drizzle-orm';
+import { and, eq, type SQL, sql } from 'drizzle-orm';
 import type { Db } from '../db';
 import type { ChatRow, MessageRow, NewChat, NewMessage } from '../db/schema';
 import { chats, messages } from '../db/schema';
@@ -62,6 +62,7 @@ export const toChatDto = (c: ChatRow): ChatSummary => ({
   tags: c.tags,
   ...(c.folderId ? { folderId: c.folderId } : {}),
   ...(c.pinnedAt ? { pinnedAt: c.pinnedAt.getTime() } : {}),
+  sortOrder: c.sortOrder,
   ...(c.systemPrompt ? { systemPrompt: c.systemPrompt } : {}),
   firstPrompt: c.firstPrompt,
   createdAt: c.createdAt.getTime(),
@@ -298,6 +299,29 @@ export const branchPath = async (
   return out.reverse();
 };
 
+/* the manual-order section a chat sits in: pinned, one folder's chats, or the unfiled chats */
+export const sectionKey = (pinned: boolean, folderId: string | null): string =>
+  pinned ? 'pinned' : folderId ? `folder:${folderId}` : 'root';
+
+/* the rows of one section, as a sql condition over the chats table */
+export const sectionWhere = (pinned: boolean, folderId: string | null): SQL =>
+  pinned
+    ? sql`${chats.pinnedAt} is not null`
+    : folderId
+      ? sql`${chats.folderId} = ${folderId} and ${chats.pinnedAt} is null`
+      : sql`${chats.folderId} is null and ${chats.pinnedAt} is null`;
+
+/*
+ * a sort order one below the lowest among the user's other chats that match `where`,
+ * so a chat moved into a container lands at its top. an empty container starts at 0.
+ */
+export const topSortOrder = (
+  userId: string,
+  chatId: string,
+  where: SQL,
+): SQL<number> =>
+  sql<number>`(select coalesce(min(${chats.sortOrder}), 1) - 1 from ${chats} where ${chats.userId} = ${userId} and ${chats.id} <> ${chatId} and ${where})`;
+
 type ChatPatch = Partial<
   Pick<
     ChatRow,
@@ -391,7 +415,8 @@ export const forkChat = async (
     branchCount: 1,
     costUsd: String(
       rows.reduce(
-        (sum, m) => sum + Number((m.usage as MessageDto['usage'])?.costUsd ?? 0),
+        (sum, m) =>
+          sum + Number((m.usage as MessageDto['usage'])?.costUsd ?? 0),
         0,
       ),
     ),
@@ -403,9 +428,17 @@ export const forkChat = async (
 
   /* the chat and its whole branch land together: a half-copied fork is worse than none */
   const result = await db.transaction(async (tx) => {
+    /* the copy opens at the top of the section it lands in, like any new chat */
     const [created] = await tx
       .insert(chats)
-      .values(chatValues)
+      .values({
+        ...chatValues,
+        sortOrder: topSortOrder(
+          chat.userId,
+          newId,
+          sectionWhere(false, chat.folderId ?? null),
+        ),
+      })
       .returning();
     if (!created) throw new Error('insert failed');
     const inserted = await tx

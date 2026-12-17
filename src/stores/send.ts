@@ -66,7 +66,12 @@ import {
 } from '../lib/api';
 import { LS, uid, uuid } from '../lib/storage';
 import type { ChatSummary } from '../types';
-import { setClassifying, useChatsStore } from './chats';
+import {
+  sectionKeyOf,
+  setClassifying,
+  topOfSection,
+  useChatsStore,
+} from './chats';
 import {
   effectiveGrants,
   knownModelId,
@@ -186,6 +191,12 @@ export const sendActions = {
       costUsd: 0,
       tags: [],
       ...(folderId ? { folderId } : {}),
+      /* opens at the top of the section it lands in, as the server places it */
+      sortOrder: topOfSection(
+        useChatsStore.getState().items,
+        sectionKeyOf({ folderId }),
+        chatId,
+      ),
       ...(systemPrompt ? { systemPrompt } : {}),
       firstPrompt: text,
       createdAt: Date.now(),

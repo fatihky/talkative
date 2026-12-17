@@ -243,6 +243,8 @@ export type ChatSummary = {
   folderId?: string | undefined;
   /* unset = not pinned; pinned chats float to the top of the sidebar */
   pinnedAt?: number | undefined;
+  /* manual position within the pinned section or the folder; unset reads as 0 */
+  sortOrder?: number | undefined;
   /* stacked after the folder chain's prompts when generating */
   systemPrompt?: string | undefined;
   firstPrompt: string;

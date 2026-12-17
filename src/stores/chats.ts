@@ -58,6 +58,23 @@ const set = useChatsStore.setState;
 const errorText = (e: unknown) => (e instanceof Error ? e.message : 'error');
 const get = useChatsStore.getState;
 
+/* one below the lowest sortOrder among the chats matching `pick`, or 0 when none match (the server's rule) */
+const topOf = (items: ChatSummary[], pick: (c: ChatSummary) => boolean) => {
+  const orders = items.filter(pick).map((c) => c.sortOrder ?? 0);
+  return orders.length > 0 ? Math.min(...orders) - 1 : 0;
+};
+
+/* the manual-order section a chat sits in, mirroring the server's sectionKey */
+export const sectionKeyOf = (c: Pick<ChatSummary, 'pinnedAt' | 'folderId'>) =>
+  c.pinnedAt ? 'pinned' : c.folderId ? `folder:${c.folderId}` : 'root';
+
+/* the sortOrder that puts a chat at the top of section `key`, ignoring `exceptId` */
+export const topOfSection = (
+  items: ChatSummary[],
+  key: string,
+  exceptId: string,
+) => topOf(items, (c) => c.id !== exceptId && sectionKeyOf(c) === key);
+
 /* pinned chats float above unpinned ones, newest pinned first, then by recency */
 const byCreatedAtDesc = (a: ChatSummary, b: ChatSummary) => {
   const pa = a.pinnedAt ?? 0;
@@ -113,10 +130,25 @@ export const chatsActions = {
   },
   moveChat(id: string, folderId: string | null) {
     const prev = get().items;
-    if ((prev.find((c) => c.id === id)?.folderId ?? null) === folderId) return;
+    const cur = prev.find((c) => c.id === id);
+    if ((cur?.folderId ?? null) === folderId) return;
+    /* a chat changing section lands at the top of its new one, as the server does */
+    const landing = {
+      pinnedAt: cur?.pinnedAt,
+      folderId: folderId ?? undefined,
+    };
+    const key = sectionKeyOf(landing);
+    const top =
+      key !== sectionKeyOf(cur ?? {}) ? topOfSection(prev, key, id) : undefined;
     setChatItems(
       prev.map((c) =>
-        c.id === id ? { ...c, folderId: folderId ?? undefined } : c,
+        c.id === id
+          ? {
+              ...c,
+              folderId: folderId ?? undefined,
+              ...(top !== undefined ? { sortOrder: top } : {}),
+            }
+          : c,
       ),
     );
     chatsApi.patch(id, { folderId }).catch((e: unknown) => {
@@ -134,9 +166,24 @@ export const chatsActions = {
   },
   pinChat(id: string, pinned: boolean) {
     const prev = get().items;
+    /* a chat changing section lands at the top of its new one, as the server does */
+    const cur = prev.find((c) => c.id === id);
+    const landing = {
+      pinnedAt: pinned ? Date.now() : undefined,
+      folderId: cur?.folderId,
+    };
+    const key = sectionKeyOf(landing);
+    const top =
+      key !== sectionKeyOf(cur ?? {}) ? topOfSection(prev, key, id) : undefined;
     setChatItems(
       prev.map((c) =>
-        c.id === id ? { ...c, pinnedAt: pinned ? Date.now() : undefined } : c,
+        c.id === id
+          ? {
+              ...c,
+              pinnedAt: landing.pinnedAt,
+              ...(top !== undefined ? { sortOrder: top } : {}),
+            }
+          : c,
       ),
     );
     chatsApi.patch(id, { pinned }).catch((e: unknown) => {
@@ -145,6 +192,24 @@ export const chatsActions = {
         `${pinned ? 'Pin' : 'Unpin'} failed — ${errorText(e)}`,
         'error',
       );
+    });
+  },
+  /**
+   * sets the manual order of one container: `ids` top to bottom, each chat's sortOrder
+   * becomes its index. optimistic; the previous list comes back if the server refuses
+   */
+  reorderChats(ids: string[]) {
+    const prev = get().items;
+    const index = new Map(ids.map((id, i) => [id, i]));
+    setChatItems(
+      prev.map((c) => {
+        const i = index.get(c.id);
+        return i === undefined ? c : { ...c, sortOrder: i };
+      }),
+    );
+    chatsApi.reorder(ids).catch((e: unknown) => {
+      setChatItems(prev);
+      uiActions.toast(`Reorder failed — ${errorText(e)}`, 'error');
     });
   },
   /** stages another chat as a `chat:` attachment carrying its id, inlined as a transcript on send */

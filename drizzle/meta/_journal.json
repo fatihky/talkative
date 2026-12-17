@@ -232,6 +232,13 @@
       "when": 1796460123923,
       "tag": "0032_add_transcription_models",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1797421882104,
+      "tag": "0033_add_chat_sort_order",
+      "breakpoints": true
     }
   ]
 }

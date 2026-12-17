@@ -394,6 +394,8 @@ export const chats = pgTable(
     }),
     /* pinned chats float to the top of the sidebar; null means not pinned */
     pinnedAt: timestamp('pinned_at'),
+    /* manual order within the pinned section and within a folder; lower comes first, ties fall back to recency */
+    sortOrder: integer('sort_order').notNull().default(0),
     createdAt: timestamp('created_at').defaultNow().notNull(),
     updatedAt: timestamp('updated_at')
       .defaultNow()

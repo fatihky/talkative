@@ -61,6 +61,9 @@ import {
   parseChatPatch,
   toChatDto,
   toMessageDto,
+  sectionKey,
+  sectionWhere,
+  topSortOrder,
 } from '../../../../server/chats';
 import { handle, ValidationError } from '../../../../server/providers';
 import { settleOrphan, stopChatRuns } from '../../../../server/runs';
@@ -116,6 +119,20 @@ export const PATCH = (req: Request, { params }: Ctx) =>
         throw new ValidationError('leafId must be a message in this chat');
     }
     const set: Record<string, unknown> = { ...patch };
+    /* a chat that changes section (pinned, a folder, or unfiled) lands at the top of its new one */
+    const nextPinned =
+      patch.pinnedAt !== undefined ? patch.pinnedAt !== null : !!chat.pinnedAt;
+    const nextFolder =
+      patch.folderId !== undefined ? patch.folderId : (chat.folderId ?? null);
+    if (
+      sectionKey(nextPinned, nextFolder) !==
+      sectionKey(!!chat.pinnedAt, chat.folderId ?? null)
+    )
+      set.sortOrder = topSortOrder(
+        userId,
+        chat.id,
+        sectionWhere(nextPinned, nextFolder),
+      );
     const [updated] = await db
       .update(chats)
       .set(set)

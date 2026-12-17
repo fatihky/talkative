@@ -86,8 +86,10 @@ import {
   isUuid,
   parseSendInput,
   parseTimestampPrefix,
+  sectionWhere,
   toChatDto,
   toMessageDto,
+  topSortOrder,
 } from '../../../../../server/chats';
 import { handle, ValidationError } from '../../../../../server/providers';
 import { collectRefs } from '../../../../../server/refs';
@@ -180,6 +182,12 @@ export const POST = (req: Request, { params }: Ctx) =>
           /* the composer's prompt for a chat that doesn't exist yet applies to this first reply too */
           ...(input.systemPrompt ? { systemPrompt: input.systemPrompt } : {}),
           ...(folder ? { folderId: folder.id } : {}),
+          /* opens at the top of the section it lands in: its folder, or the unfiled chats */
+          sortOrder: topSortOrder(
+            userId,
+            params.id,
+            sectionWhere(false, folder?.id ?? null),
+          ),
         })
         .returning();
       if (!created) throw new Error('insert failed');

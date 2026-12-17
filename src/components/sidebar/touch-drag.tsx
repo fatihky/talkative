@@ -35,7 +35,7 @@ import {
   useState,
 } from 'react';
 import { createPortal } from 'react-dom';
-import type { Drag } from './drag';
+import type { Drag, Slot } from './drag';
 
 /* a press that moves this far (px) picks the row up instead of tapping it */
 const DRAG_THRESHOLD = 8;
@@ -80,10 +80,17 @@ function dropIdAt(x: number, y: number): string | null {
 export function TouchDragProvider({
   canDrop,
   onDrop,
+  slotAt,
+  onSlot,
+  onReorder,
   children,
 }: {
   canDrop: (target: string | null) => boolean;
   onDrop: (drag: Drag, target: string | null) => void;
+  /* the reorder slot under a viewport point, or null; while one is set, folder drops don't apply */
+  slotAt?: (drag: Drag, x: number, y: number) => Slot | null;
+  onSlot?: (slot: Slot | null) => void;
+  onReorder?: (drag: Drag, slot: Slot) => void;
   children: ReactNode;
 }) {
   const [live, setLive] = useState<Live | null>(null);
@@ -151,6 +158,7 @@ export function TouchDragProvider({
     if (kind === undefined || id === undefined) return;
     const drag = { kind, id };
     const targetOf = (x: number, y: number) => {
+      if (slotAt?.(drag, x, y)) return null;
       const hit = dropIdAt(x, y);
       const folder = hit || null;
       return hit !== null && canDrop(folder) ? folder : null;
@@ -169,6 +177,7 @@ export function TouchDragProvider({
     let point = { x: window.innerWidth / 2, y: window.innerHeight / 2 };
     const onMove = (e: PointerEvent) => {
       point = { x: e.clientX, y: e.clientY };
+      onSlot?.(slotAt?.(drag, point.x, point.y) ?? null);
       const edge = edgeAt(point.y);
       setLive((l) =>
         l
@@ -208,9 +217,14 @@ export function TouchDragProvider({
     const finish = (drop: boolean) => {
       /* a cancelled drag (Esc, pointercancel) files nothing */
       if (drop) {
-        const folder = targetOf(point.x, point.y);
-        if (folder !== null) onDrop(drag, folder);
+        const slot = slotAt?.(drag, point.x, point.y) ?? null;
+        if (slot) onReorder?.(drag, slot);
+        else {
+          const folder = targetOf(point.x, point.y);
+          if (folder !== null) onDrop(drag, folder);
+        }
       }
+      onSlot?.(null);
       setLive(null);
     };
     const onUp = (e: PointerEvent) => {

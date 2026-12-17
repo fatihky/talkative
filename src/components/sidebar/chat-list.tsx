@@ -10,12 +10,17 @@
  *   the folders store ('sidebar.collapsed') so it survives a reload.
  * - The filter matches chat titles and tags; folders whose name matches
  *   force their subtree open, and folders with no surviving row are pruned.
- * - Pinned chats sort by pinnedAt desc and appear only under PINNED, never
- *   inside folders or recency groups.
- * - Unfiled chats sort by createdAt desc; chats or folders pointing at an
- *   unknown folder id fall back to the top level.
+ * - Pinned chats appear only under PINNED, never inside folders or recency
+ *   groups. Both PINNED and each folder keep a manual order (sortOrder asc),
+ *   with pinnedAt desc / createdAt desc as the tie-break.
+ * - Unfiled chats sit in their date groups, each in manual order (sortOrder
+ *   asc, then createdAt desc); chats or folders pointing at an unknown folder
+ *   id fall back to the top level.
  * - Drag & drop re-files chats and folders (a folder can't drop into its
  *   own subtree); dropping on a filed chat files into that chat's folder.
+ *   A chat dropped on the top or bottom half of a row in its own section
+ *   (PINNED, the same folder, or the same unfiled date group) reorders there
+ *   instead, and the whole section's order is saved in one PUT /api/chats.
  *   Desktop uses HTML5 drag & drop; touch screens fall back to pointer
  *   drags through TouchDragProvider, since mobile never fires dragstart.
  * - Shows skeletons while loading, an empty state at zero chats+folders,
@@ -35,7 +40,7 @@ import {
 import type { ChatSummary, Folder } from '../../types';
 import { Skeleton } from '../../ui/primitives';
 import { ChatRow } from './chat-row';
-import type { Drag } from './drag';
+import type { Drag, Slot } from './drag';
 import { FolderRow } from './folder-row';
 import { ListZone, TouchDragProvider } from './touch-drag';
 
@@ -48,6 +53,29 @@ const GROUPS: RecencyGroup[] = [
 ];
 
 const pinnedOf = (c: ChatSummary) => !!c.pinnedAt;
+
+/* manual order first (sortOrder asc), then the section's own recency as the tie-break */
+const bySortOrder =
+  (tie: (a: ChatSummary, b: ChatSummary) => number) =>
+  (a: ChatSummary, b: ChatSummary) =>
+    (a.sortOrder ?? 0) - (b.sortOrder ?? 0) || tie(a, b);
+const byCreatedAtDesc = (a: ChatSummary, b: ChatSummary) =>
+  (b.createdAt ?? b.updatedAt) - (a.createdAt ?? a.updatedAt);
+const inFolderOrder = bySortOrder(byCreatedAtDesc);
+const byPinnedOrder = bySortOrder(
+  (a, b) => (b.pinnedAt ?? 0) - (a.pinnedAt ?? 0),
+);
+
+/*
+ * the section a chat can be reordered within: PINNED, one folder, or one date group
+ * of unfiled chats (groups stay date-based, so a chat never reorders across them)
+ */
+const sectionOf = (c: ChatSummary, folderIds: Set<string>) =>
+  c.pinnedAt
+    ? 'pinned'
+    : c.folderId && folderIds.has(c.folderId)
+      ? `folder:${c.folderId}`
+      : `root:${recencyGroup(c.createdAt ?? c.updatedAt)}`;
 
 type Flat =
   | {
@@ -107,6 +135,9 @@ export function ChatList({
   const [drag, setDrag] = useState<Drag | null>(null);
   /* folder id, 'root' for the unfiled area, or null */
   const [dropTarget, setDropTarget] = useState<string | null>(null);
+  /* where a dragged chat would land beside a row of its own section */
+  const [slot, setSlotState] = useState<Slot | null>(null);
+  const folderIds = useMemo(() => new Set(folders.map((f) => f.id)), [folders]);
   const scroller = useRef<HTMLDivElement | null>(null);
   const [scrollTop, setScrollTop] = useState(0);
   const [viewH, setViewH] = useState(400);
@@ -129,21 +160,18 @@ export function ChatList({
     }
     const chatsIn = new Map<string, ChatSummary[]>();
     const unfiled: ChatSummary[] = [];
-    const byCreatedAtDesc = (a: ChatSummary, b: ChatSummary) =>
-      (b.createdAt ?? b.updatedAt) - (a.createdAt ?? a.updatedAt);
     for (const c of items) {
       if (c.folderId && known.has(c.folderId)) {
         const arr = chatsIn.get(c.folderId) ?? [];
         arr.push(c);
-        arr.sort(byCreatedAtDesc);
+        arr.sort(inFolderOrder);
         chatsIn.set(c.folderId, arr);
       } else unfiled.push(c);
     }
-    unfiled.sort(byCreatedAtDesc);
+    /* manual order within each date group; the groups themselves stay date-ordered */
+    unfiled.sort(inFolderOrder);
 
-    const byPinnedDesc = (a: ChatSummary, b: ChatSummary) =>
-      (b.pinnedAt ?? 0) - (a.pinnedAt ?? 0);
-    const pinned = items.filter(pinnedOf).sort(byPinnedDesc);
+    const pinned = items.filter(pinnedOf).sort(byPinnedOrder);
 
     const out: Flat[] = [];
     /* returns [matching chat count, whether any row in the subtree survived the filter] */
@@ -247,6 +275,7 @@ export function ChatList({
   };
   const hover = (target: string | null) => (e: DragEvent<HTMLElement>) => {
     e.stopPropagation();
+    setSlotState(null);
     if (!canDrop(target)) {
       setDropTarget(null);
       return;
@@ -261,15 +290,85 @@ export function ChatList({
     if (drag && canDrop(target)) file(drag, target);
     setDrag(null);
     setDropTarget(null);
+    setSlotState(null);
   };
   const onDrag = (d: Drag | null) => {
     setDrag(d);
-    if (!d) setDropTarget(null);
+    if (!d) {
+      setDropTarget(null);
+      setSlotState(null);
+    }
   };
   const file = (d: Drag, target: string | null) => {
     if (d.kind === 'chat') actions.moveChat(d.id, target);
     else actions.moveFolder(d.id, target);
   };
+
+  /* the slot beside `row` under a drag at `y`; null when the drag can't reorder there */
+  const sortSlot = (
+    d: Drag,
+    row: ChatSummary,
+    y: number,
+    rect: { top: number; height: number },
+  ): Slot | null => {
+    if (d.kind !== 'chat' || d.id === row.id) return null;
+    const dragged = items.find((c) => c.id === d.id);
+    const section = sectionOf(row, folderIds);
+    if (!dragged || !section || sectionOf(dragged, folderIds) !== section)
+      return null;
+    return { id: row.id, after: y > rect.top + rect.height / 2 };
+  };
+  /* touch: the chat row under a viewport point, if it is a reorder target */
+  const sortSlotAt = (d: Drag, x: number, y: number): Slot | null => {
+    const el = document.elementFromPoint(x, y)?.closest('[data-sort-id]');
+    if (!(el instanceof HTMLElement)) return null;
+    const row = items.find((c) => c.id === el.dataset.sortId);
+    return row ? sortSlot(d, row, y, el.getBoundingClientRect()) : null;
+  };
+  /* keeps the slot state stable while a touch drag moves within the same gap */
+  const setSlot = (s: Slot | null) =>
+    setSlotState((p) => (p?.id === s?.id && p?.after === s?.after ? p : s));
+  /* the dragged chat takes the slot's place in its section, which is sent to the server whole */
+  const reorder = (d: Drag, s: Slot) => {
+    const row = items.find((c) => c.id === s.id);
+    const section = row ? sectionOf(row, folderIds) : null;
+    if (!section) return;
+    const ids = items
+      .filter((c) => sectionOf(c, folderIds) === section && c.id !== d.id)
+      .sort(section === 'pinned' ? byPinnedOrder : inFolderOrder)
+      .map((c) => c.id);
+    const at = ids.indexOf(s.id) + (s.after ? 1 : 0);
+    ids.splice(at, 0, d.id);
+    actions.reorderChats(ids);
+  };
+  /* a chat row's own drop: onto the top or bottom half of a same-section row it reorders */
+  const rowDragOver =
+    (c: ChatSummary, fallback: (e: DragEvent<HTMLElement>) => void) =>
+    (e: DragEvent<HTMLElement>) => {
+      const s = drag
+        ? sortSlot(drag, c, e.clientY, e.currentTarget.getBoundingClientRect())
+        : null;
+      if (!s) return fallback(e);
+      e.stopPropagation();
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      setSlot(s);
+      setDropTarget(null);
+    };
+  const rowDrop =
+    (c: ChatSummary, fallback: (e: DragEvent<HTMLElement>) => void) =>
+    (e: DragEvent<HTMLElement>) => {
+      const s = drag
+        ? sortSlot(drag, c, e.clientY, e.currentTarget.getBoundingClientRect())
+        : null;
+      if (!drag || !s) return fallback(e);
+      e.preventDefault();
+      e.stopPropagation();
+      reorder(drag, s);
+      setDrag(null);
+      setDropTarget(null);
+      setSlotState(null);
+    };
 
   if (status === 'loading' || status === 'idle') {
     return (
@@ -304,7 +403,13 @@ export function ChatList({
       }}
       onDrop={drop(null)}
     >
-      <TouchDragProvider canDrop={canDrop} onDrop={file}>
+      <TouchDragProvider
+        canDrop={canDrop}
+        onDrop={file}
+        slotAt={sortSlotAt}
+        onSlot={setSlot}
+        onReorder={reorder}
+      >
         <ListZone>
           {flat.length === 0 && items.length > 0 && (
             <div className="px-3 py-6 text-center text-[12px] muted">
@@ -383,12 +488,22 @@ export function ChatList({
                     right: 0,
                     height: ROW_H,
                   }}
-                  /* dropping onto a filed chat files into the same folder */
-                  onDragOver={hover(
-                    f.depth > 0 ? (f.chat.folderId ?? null) : null,
+                  /* dropping onto a filed chat files into the same folder; within its own section, the top or bottom half reorders */
+                  onDragOver={rowDragOver(
+                    f.chat,
+                    hover(f.depth > 0 ? (f.chat.folderId ?? null) : null),
                   )}
-                  onDrop={drop(f.depth > 0 ? (f.chat.folderId ?? null) : null)}
+                  onDrop={rowDrop(
+                    f.chat,
+                    drop(f.depth > 0 ? (f.chat.folderId ?? null) : null),
+                  )}
                 >
+                  {slot?.id === f.chat.id && (
+                    <span
+                      className="pointer-events-none absolute inset-x-0 z-10 h-0.5 rounded bg-[var(--accent)]"
+                      style={{ top: slot.after ? ROW_H - 1 : 0 }}
+                    />
+                  )}
                   <ChatRow
                     chat={f.chat}
                     depth={f.depth}
