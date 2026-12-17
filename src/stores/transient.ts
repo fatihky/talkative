@@ -11,6 +11,8 @@
  *   stored row; the assistant reply streams back through readTransientStream.
  * - tools are off for private chats: the send carries no grants and the
  *   composer hides the tool bar when the private chat is open.
+ * - reasoning streams in like a thread's: thought blocks are kept on the
+ *   assistant turn for display only and are never sent back as history.
  * - regenerate drops the newest reply and resends the history up to its user
  *   turn with the selected model; the old answer is not kept (no branches).
  * - a failed send keeps the turn and raises `error` for retry; the draft is
@@ -27,7 +29,7 @@ import {
   stopTransientMessage,
 } from '../lib/api';
 import { uid } from '../lib/storage';
-import type { MessageStatus, ToolCall } from '../types';
+import type { MessageStatus, Thought, ToolCall } from '../types';
 import { useDraftStore } from './draft';
 import { isOffline, useNetworkStore } from './network';
 import { uiActions } from './ui';
@@ -39,6 +41,8 @@ export type PrivateMsg = {
   status: MessageStatus | 'sending' | 'failed';
   error?: string;
   usage?: StreamEnd['usage'];
+  /* assistant only: the model's reasoning, one block per round-trip */
+  thoughts?: Thought[];
   createdAt: number;
 };
 
@@ -62,6 +66,23 @@ const patchMsg = (id: string, patch: Partial<PrivateMsg>) =>
   set({
     messages: get().messages.map((m) => (m.id === id ? { ...m, ...patch } : m)),
   });
+
+/* a thought replaces its step's block whole (reconnects resend them); deltas append to it */
+const putThought = (
+  msgId: string,
+  step: number,
+  next: (prev: Thought | undefined) => Thought,
+) => {
+  const m = get().messages.find((x) => x.id === msgId);
+  if (!m) return;
+  const list = m.thoughts ?? [];
+  const prev = list.find((t) => t.step === step);
+  patchMsg(msgId, {
+    thoughts: prev
+      ? list.map((t) => (t === prev ? next(prev) : t))
+      : [...list, next(undefined)],
+  });
+};
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -106,8 +127,16 @@ const followStream = async (msgId: string) => {
               if (m) patchMsg(msgId, { content: m.content + text });
             },
             tool: upsertTool,
-            thought: () => {},
-            thoughtDelta: () => {},
+            thought: (thought) => {
+              backoff = 500;
+              putThought(msgId, thought.step, () => thought);
+            },
+            thoughtDelta: (d) => {
+              backoff = 500;
+              putThought(msgId, d.step, (prev) =>
+                prev ? { ...prev, text: prev.text + d.text } : d,
+              );
+            },
           },
           ctrl.signal,
         );

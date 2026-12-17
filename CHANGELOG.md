@@ -19,6 +19,7 @@ The log starts on 2026-10-14; changes made before that are not backfilled.
 
 ### Added
 
+- Show the model's thinking process in private chats, as collapsible blocks above each reply, matching threads.
 - Show time to first token and generation speed (tok/s) in a reply's stats tooltip.
 - Add a Test microphone button to Settings → Speech to text that records, plays the take back and shows the transcript from the selected transcription model.
 - Let chats be sorted arbitrarily by dragging them within the PINNED section, a folder, or a date group of unfiled chats (desktop and touch), saved per section as `chats.sort_order`.

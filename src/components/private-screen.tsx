@@ -6,6 +6,7 @@
  *   so the composer routes its sends to the transient store.
  * - renders the flat in-memory conversation from usePrivateStore; no server
  *   fetch, no chat row, no branching — turns are just user/assistant bubbles.
+ * - an assistant reply shows its thinking blocks above the text, as threads do.
  * - bottom-follow scrolling mirrors the thread view: pinned while at the
  *   bottom, unpinned by an upward scroll mid-stream.
  * - a "private" badge in the header marks the chat as unsaved; the theme
@@ -23,6 +24,7 @@ import { actions, type PrivateMsg, usePrivateStore } from '../stores';
 import { Markdown } from './markdown';
 import { CopyButton } from './thread/copy-button';
 import { statsTooltip } from './thread/message-bubble';
+import { ThoughtView } from './thread/thought-view';
 
 export function PrivateScreen() {
   const messages = usePrivateStore((s) => s.messages);
@@ -164,10 +166,17 @@ function PrivateBubble({
             : 'w-full border-[var(--border)] bg-[var(--raised)]'
         }`}
       >
+        {m.thoughts?.map((t) => (
+          <ThoughtView
+            key={t.step}
+            t={t}
+            live={m.status === 'streaming' && t.ms === undefined}
+          />
+        ))}
         {m.content ? (
           <Markdown text={m.content} live={m.status === 'streaming'} />
         ) : (
-          <span className="muted">…</span>
+          !m.thoughts?.length && <span className="muted">…</span>
         )}
         {m.error && (
           <div className="num mt-1.5 text-[11px] text-(--danger)">
