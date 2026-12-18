@@ -19,6 +19,7 @@ The log starts on 2026-10-14; changes made before that are not backfilled.
 
 ### Added
 
+- Allow editing your messages in private chats; saving resends from that turn and drops the turns after it.
 - Show the model's thinking process in private chats, as collapsible blocks above each reply, matching threads.
 - Show time to first token and generation speed (tok/s) in a reply's stats tooltip.
 - Add a Test microphone button to Settings → Speech to text that records, plays the take back and shows the transcript from the selected transcription model.

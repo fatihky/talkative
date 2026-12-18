@@ -11,18 +11,21 @@
  *   bottom, unpinned by an upward scroll mid-stream.
  * - a "private" badge in the header marks the chat as unsaved; the theme
  *   switch to the private accent is handled by the shell via data-private.
+ * - a user bubble can be edited in place (EditBox): saving drops that turn
+ *   and everything after it, then resends — no branches are kept.
  * - each bubble gets the thread's hover action row: copy, a usage tooltip on
  *   done replies, regenerate on the newest reply, and delete (blocked while
  *   a reply streams).
  */
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { I } from '../lib/icons';
 import { Tip } from '../lib/popover';
 import { actions, type PrivateMsg, usePrivateStore } from '../stores';
 import { Markdown } from './markdown';
 import { CopyButton } from './thread/copy-button';
+import { EditBox } from './thread/edit-box';
 import { statsTooltip } from './thread/message-bubble';
 import { ThoughtView } from './thread/thought-view';
 
@@ -135,6 +138,8 @@ function PrivateBubble({
   canRegen: boolean;
 }) {
   const isUser = m.role === 'user';
+  const [editing, setEditing] = useState(false);
+  const canEdit = isUser && m.status !== 'sending';
   const canDelete = m.status !== 'streaming' && m.status !== 'sending';
   const remove = () => {
     if (!window.confirm('Delete this message?')) return;
@@ -159,71 +164,97 @@ function PrivateBubble({
         {!isUser && 'assistant'}
         {statusSuffix}
       </div>
-      <div
-        className={`rounded-lg border px-3 py-2 text-[13px] leading-[1.55] ${
-          isUser
-            ? 'max-w-[92%] border-(--border-strong) bg-muted'
-            : 'w-full border-[var(--border)] bg-[var(--raised)]'
-        }`}
-      >
-        {m.thoughts?.map((t) => (
-          <ThoughtView
-            key={t.step}
-            t={t}
-            live={m.status === 'streaming' && t.ms === undefined}
-          />
-        ))}
-        {m.content ? (
-          <Markdown text={m.content} live={m.status === 'streaming'} />
-        ) : (
-          !m.thoughts?.length && <span className="muted">…</span>
-        )}
-        {m.error && (
-          <div className="num mt-1.5 text-[11px] text-(--danger)">
-            {m.error}
-          </div>
-        )}
-      </div>
-      <div className="msg-actions">
-        {m.content && <CopyButton text={m.content} />}
-        {!isUser && m.status === 'done' && m.usage && (
-          <Tip label={statsTooltip(m)} side="top">
-            <button
-              type="button"
-              className="icon-only"
-              aria-label="Provider stats"
-            >
-              <I n="info" s={12} />
-            </button>
-          </Tip>
-        )}
-        {canRegen && (
-          <Tip label="Regenerate with the selected model" side="top">
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => actions.privateRegenerate(m.id)}
-              aria-label="Regenerate reply"
-              className="icon-only"
-            >
-              <I n="retry" s={12} />
-            </button>
-          </Tip>
-        )}
-        {canDelete && (
-          <Tip label="Delete" side="top">
-            <button
-              type="button"
-              disabled={busy}
-              onClick={remove}
-              aria-label="Delete message"
-              className="icon-only"
-            >
-              <I n="trash" s={12} />
-            </button>
-          </Tip>
-        )}
-      </div>
+      {editing ? (
+        <EditBox
+          initial={m.content}
+          onCancel={() => setEditing(false)}
+          onSave={(text) => {
+            setEditing(false);
+            actions.privateEdit(m.id, text);
+          }}
+        />
+      ) : (
+        <div
+          className={`rounded-lg border px-3 py-2 text-[13px] leading-[1.55] ${
+            isUser
+              ? 'max-w-[92%] border-(--border-strong) bg-muted'
+              : 'w-full border-[var(--border)] bg-[var(--raised)]'
+          }`}
+        >
+          {m.thoughts?.map((t) => (
+            <ThoughtView
+              key={t.step}
+              t={t}
+              live={m.status === 'streaming' && t.ms === undefined}
+            />
+          ))}
+          {m.content ? (
+            <Markdown text={m.content} live={m.status === 'streaming'} />
+          ) : (
+            !m.thoughts?.length && <span className="muted">…</span>
+          )}
+          {m.error && (
+            <div className="num mt-1.5 text-[11px] text-(--danger)">
+              {m.error}
+            </div>
+          )}
+        </div>
+      )}
+      {!editing && (
+        <div className="msg-actions">
+          {m.content && <CopyButton text={m.content} />}
+          {!isUser && m.status === 'done' && m.usage && (
+            <Tip label={statsTooltip(m)} side="top">
+              <button
+                type="button"
+                className="icon-only"
+                aria-label="Provider stats"
+              >
+                <I n="info" s={12} />
+              </button>
+            </Tip>
+          )}
+          {canEdit && (
+            <Tip label="Edit — resends from here" side="top">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => setEditing(true)}
+                aria-label="Edit message"
+                className="icon-only"
+              >
+                <I n="pencil" s={12} />
+              </button>
+            </Tip>
+          )}
+          {canRegen && (
+            <Tip label="Regenerate with the selected model" side="top">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => actions.privateRegenerate(m.id)}
+                aria-label="Regenerate reply"
+                className="icon-only"
+              >
+                <I n="retry" s={12} />
+              </button>
+            </Tip>
+          )}
+          {canDelete && (
+            <Tip label="Delete" side="top">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={remove}
+                aria-label="Delete message"
+                className="icon-only"
+              >
+                <I n="trash" s={12} />
+              </button>
+            </Tip>
+          )}
+        </div>
+      )}
     </article>
   );
 }

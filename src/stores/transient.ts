@@ -15,6 +15,8 @@
  *   assistant turn for display only and are never sent back as history.
  * - regenerate drops the newest reply and resends the history up to its user
  *   turn with the selected model; the old answer is not kept (no branches).
+ * - editing a user turn replaces it with the new text and drops every turn
+ *   after it (flat chat, no branches), then resends the history up to it.
  * - a failed send keeps the turn and raises `error` for retry; the draft is
  *   never cleared on failure.
  */
@@ -206,6 +208,28 @@ export const privateActions = {
     )
       return;
     const nextMessages = messages.slice(0, idx);
+    set({ messages: nextMessages, error: undefined });
+    requestReply(nextMessages, userMsg);
+  },
+
+  /**
+   * rewrites a user turn: it and everything after it are dropped and the
+   * edited text is sent as a fresh turn on the history before it.
+   */
+  privateEdit(id: string, text: string) {
+    const { messages, streaming } = get();
+    const next = text.trim();
+    if (streaming || next === '') return;
+    const idx = messages.findIndex((m) => m.id === id);
+    if (idx < 0 || messages[idx]?.role !== 'user') return;
+    const userMsg: PrivateMsg = {
+      id: uid(),
+      role: 'user',
+      content: next,
+      status: 'sending',
+      createdAt: Date.now(),
+    };
+    const nextMessages = [...messages.slice(0, idx), userMsg];
     set({ messages: nextMessages, error: undefined });
     requestReply(nextMessages, userMsg);
   },
