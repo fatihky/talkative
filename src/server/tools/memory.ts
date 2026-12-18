@@ -90,6 +90,7 @@ export const memory: ServerTool = {
             'updated',
             existing.value,
             value,
+            'assistant',
           );
         } else {
           const [inserted] = await db
@@ -103,6 +104,7 @@ export const memory: ServerTool = {
             'created',
             null,
             value,
+            'assistant',
           );
         }
         return `saved "${key}"`;
@@ -125,6 +127,7 @@ export const memory: ServerTool = {
             'appended',
             existing.value,
             newValue,
+            'assistant',
           );
         } else {
           const [inserted] = await db
@@ -138,6 +141,7 @@ export const memory: ServerTool = {
             'created',
             null,
             value,
+            'assistant',
           );
         }
         return `appended to "${key}"`;
@@ -161,6 +165,7 @@ export const memory: ServerTool = {
             'deleted',
             existing.value,
             null,
+            'assistant',
           );
         }
         return result.length ? `deleted "${key}"` : `no memory named "${key}"`;

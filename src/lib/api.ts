@@ -48,6 +48,7 @@ import type {
   DecisionRun,
   Folder,
   Memory,
+  MemoryRevision,
   Message,
   MessageUsageDetails,
   MessageStatus,
@@ -467,6 +468,15 @@ export const artifactsApi = {
     }),
   remove: (id: number) =>
     request<void>(`/api/artifacts/${id}`, { method: 'DELETE' }),
+};
+
+export const memoryRevisionsApi = {
+  list: (key?: string) =>
+    request<MemoryRevision[]>(
+      key
+        ? `/api/memory-revisions?key=${encodeURIComponent(key)}`
+        : '/api/memory-revisions',
+    ),
 };
 
 export const memoriesApi = {

@@ -78,6 +78,7 @@ export const PATCH = (req: Request, { params }: Ctx) =>
         'updated',
         row.value,
         updated.value,
+        'user',
       );
     return Response.json(toMemoryDto(updated));
   });
@@ -98,6 +99,7 @@ export const DELETE = (_req: Request, { params }: Ctx) =>
       'deleted',
       gone.value,
       null,
+      'user',
     );
     return new Response(null, { status: 204 });
   });

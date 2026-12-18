@@ -1,0 +1,1 @@
+ALTER TABLE "memory_revisions" ADD COLUMN "source" text;

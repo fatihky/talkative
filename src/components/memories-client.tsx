@@ -14,6 +14,8 @@
  * - Forget asks with a native window.confirm, deletes the memory (they're
  *   shared across every chat) and navigates back to the list; a failure
  *   is reported with window.alert.
+ * - Both pages end with the MemoryChangelog (all changes on the list, this
+ *   key's on the detail page).
  * - Created/updated are shown as a locale timestamp plus a relative one.
  */
 'use client';
@@ -23,6 +25,7 @@ import { useParams_UNSTABLE } from 'waku/router/client';
 import { timeAgo } from '../lib/format';
 import { actions, useMemoriesStore } from '../stores';
 import { errorText } from '../stores/models';
+import { MemoryChangelog } from './memory-changelog';
 import { MemoryForm, MemorySettings } from './memory-settings';
 import { SettingsHeader } from './settings-client';
 
@@ -33,6 +36,7 @@ export function MemoriesClient() {
       <main className="scroll-thin min-h-0 flex-1 overflow-y-auto px-4 py-6 sm:px-6">
         <div className="mx-auto flex w-full max-w-[640px] flex-col gap-4">
           <MemorySettings />
+          <MemoryChangelog />
         </div>
       </main>
     </div>
@@ -110,6 +114,7 @@ export function MemoryDetailClient() {
               </div>
             </section>
           )}
+          {memory && !editing && <MemoryChangelog memoryKey={memory.key} />}
         </div>
       </main>
     </div>

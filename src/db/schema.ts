@@ -504,6 +504,9 @@ export const memoryRevisions = pgTable('memory_revisions', {
   action: text('action').notNull(), // 'created' | 'updated' | 'appended' | 'deleted'
   oldValue: text('old_value'),
   newValue: text('new_value'),
+  /* who made the change: 'assistant' (memory tool call) or 'user' (settings UI);
+     null on rows recorded before the column existed */
+  source: text('source'),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
 

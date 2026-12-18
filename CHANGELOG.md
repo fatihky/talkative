@@ -19,6 +19,7 @@ The log starts on 2026-10-14; changes made before that are not backfilled.
 
 ### Added
 
+- Show the memory changelog in settings → memories (all changes) and on each memory's page, and record whether a change came from the assistant's `memory` tool call or from you in the UI (`source` on `memory_revisions` and `GET /api/memory-revisions`); run `pnpm db:migrate` to apply.
 - Allow editing your messages in private chats; saving resends from that turn and drops the turns after it.
 - Show the model's thinking process in private chats, as collapsible blocks above each reply, matching threads.
 - Show time to first token and generation speed (tok/s) in a reply's stats tooltip.

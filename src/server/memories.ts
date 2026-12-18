@@ -36,6 +36,7 @@ export type MemoryRevision = {
   action: string;
   oldValue: string | null;
   newValue: string | null;
+  source: string | null;
   createdAt: number;
 };
 
@@ -46,6 +47,7 @@ export const toMemoryRevisionDto = (r: MemoryRevisionRow): MemoryRevision => ({
   action: r.action,
   oldValue: r.oldValue,
   newValue: r.newValue,
+  source: r.source,
   createdAt: r.createdAt.getTime(),
 });
 
@@ -56,6 +58,7 @@ export const recordMemoryRevision = async (
   action: 'created' | 'updated' | 'appended' | 'deleted',
   oldValue: string | null,
   newValue: string | null,
+  source: 'assistant' | 'user',
 ) => {
   await getDb().insert(memoryRevisions).values({
     userId,
@@ -64,6 +67,7 @@ export const recordMemoryRevision = async (
     action,
     oldValue,
     newValue,
+    source,
   });
 };
 

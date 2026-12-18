@@ -239,6 +239,13 @@
       "when": 1797421882104,
       "tag": "0033_add_chat_sort_order",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1797634107226,
+      "tag": "0034_add_memory_revision_source",
+      "breakpoints": true
     }
   ]
 }

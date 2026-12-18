@@ -6,6 +6,8 @@
  * - auth via handle(); rows are filtered by userId, so only the caller's
  *   history is visible.
  * - newest first, capped at 200 rows; `?key=<key>` narrows to one fact.
+ * - each row carries `source`: 'assistant' for a memory tool call, 'user' for
+ *   the settings UI (null for rows recorded before it was tracked).
  * - revisions outlive the memory they describe (memoryId is not a foreign
  *   key), so deleted facts keep their history and can be recovered by hand.
  */

@@ -63,7 +63,7 @@ export const POST = (req: Request) =>
       .values({ ...input, userId })
       .returning();
     if (!row) throw new Error('insert failed');
-    await recordMemoryRevision(userId, row.id, row.key, 'created', null, row.value);
+    await recordMemoryRevision(userId, row.id, row.key, 'created', null, row.value, 'user');
     return Response.json(toMemoryDto(row), { status: 201 });
   });
 
@@ -75,6 +75,6 @@ export const DELETE = () =>
       .where(eq(memories.userId, userId))
       .returning();
     for (const m of removed)
-      await recordMemoryRevision(userId, m.id, m.key, 'deleted', m.value, null);
+      await recordMemoryRevision(userId, m.id, m.key, 'deleted', m.value, null, 'user');
     return new Response(null, { status: 204 });
   });

@@ -354,6 +354,19 @@ export type Memory = {
   updatedAt: number;
 };
 
+/* one entry of the memory changelog; source says who made the change
+   ('assistant' = memory tool call, 'user' = settings UI, null = predates tracking) */
+export type MemoryRevision = {
+  id: string;
+  memoryId: string | null;
+  key: string;
+  action: 'created' | 'updated' | 'appended' | 'deleted';
+  oldValue: string | null;
+  newValue: string | null;
+  source: 'assistant' | 'user' | null;
+  createdAt: number;
+};
+
 export type Note = {
   id: string;
   title: string;
